@@ -16,6 +16,7 @@ import { computeStandings, type Standing } from '../engine/standings';
 import {
   addPlayer,
   enoughPlayers,
+  missingResults,
   noResultsYet,
   repeatTables,
   reshuffleSeating,
@@ -58,7 +59,6 @@ import { resultsText, shareImage, shareText, type ShareOutcome } from '../share'
 import { lifeHref } from '../nav';
 import { ensureRosterPlayer, saveBackupFile, updateTournament, useAppState, useSafety } from '../store';
 import {
-  alarm,
   Avatar,
   downloadFile,
   durationLabel,
@@ -70,6 +70,7 @@ import {
   Segmented,
   Stepper,
   TopBar,
+  RoundAlarm,
   useNow,
   useWakeLock,
 } from '../ui';
@@ -110,7 +111,10 @@ export function TournamentView({ id }: { id: string }) {
   const started = t.rounds.length > 0;
   const last = t.rounds.at(-1);
   const round = t.rounds.find((r) => r.number === (roundSel ?? last?.number));
-  const pending = last ? last.tables.filter((tb) => !tb.result).length : 0;
+  // Считаем пустые столы во всех раундах: результат прошлого раунда можно снять при правке.
+  const missing = missingResults(t);
+  const pending = missing.length;
+  const missingPast = [...new Set(missing.filter((m) => m.round !== last?.number).map((m) => m.round))];
   // Швейцарку можно править, пока турнир не завершён и не начат плей-офф (он посеян по её итогам).
   const swissOpen = !t.finished && !playoff;
   const isCurrent = !!round && round === last;
@@ -191,6 +195,7 @@ export function TournamentView({ id }: { id: string }) {
     cta = (
       <button className="btn primary big" type="button" disabled>
         Ждём результаты: {pending}
+        {missingPast.length > 0 && ` (раунд ${missingPast.join(', ')})`}
       </button>
     );
   } else if (t.rounds.length < t.totalRounds) {
@@ -231,6 +236,8 @@ export function TournamentView({ id }: { id: string }) {
 
   return (
     <div className="page with-cta">
+      {/* Сигнал таймера звучит на любой вкладке турнира, а не только на «Раундах». */}
+      <RoundAlarm t={t} />
       <TopBar
         title={t.name}
         sub={
@@ -462,13 +469,6 @@ function RoundClock({ t, update }: { t: Tournament; update: Update }) {
   useWakeLock(running);
   const left = timerRemaining(t, now);
   const over = !!timer && left <= 0;
-
-  // Сигнал — только в момент, когда время кончилось у нас на глазах, а не при каждом открытии экрана.
-  const prev = useRef(left);
-  useEffect(() => {
-    if (running && prev.current > 0 && left <= 0) alarm();
-    prev.current = left;
-  }, [left, running]);
 
   return (
     <section className={`card clock ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label="Время раунда">

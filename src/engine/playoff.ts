@@ -24,7 +24,7 @@ const BRACKET: Record<number, number[][]> = {
 /** Швейцарка закончена: все раунды сыграны, плей-офф ещё не начат. */
 export function swissComplete(t: Tournament): boolean {
   const last = t.rounds.at(-1);
-  return !!last && t.rounds.length >= t.totalRounds && isRoundComplete(last);
+  return !!last && t.rounds.length >= t.totalRounds && t.rounds.every(isRoundComplete);
 }
 
 /** Какие размеры плей-оффа доступны прямо сейчас (пусто — предлагать нечего). */

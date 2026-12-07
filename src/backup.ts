@@ -101,6 +101,29 @@ function isTournament(x: unknown): x is Tournament {
   );
 }
 
+/**
+ * Проверяет, что данные турнира согласованы между собой: за столами сидят только игроки этого турнира,
+ * а результат подходит столу. Без этого файл правильной формы, но с «чужим» id, ронял приложение целиком.
+ */
+function isConsistent(t: Tournament): boolean {
+  const ids = new Set(t.players.map((p) => p.id));
+  if (ids.size !== t.players.length) return false;
+  const known = (list: string[]) => list.every((id) => ids.has(id));
+  const tableOk = (tb: Table) => {
+    if (tb.playerIds.length === 0 || !known(tb.playerIds)) return false;
+    if (new Set(tb.playerIds).size !== tb.playerIds.length) return false;
+    const r = tb.result;
+    if (!r) return true;
+    if (r.kind === 'bye') return tb.playerIds.length === 1;
+    if (r.kind === 'duel') return tb.playerIds.length === 2 && r.wins.every((w) => w >= 0) && (r.draws ?? 0) >= 0;
+    return r.winnerId === null || tb.playerIds.includes(r.winnerId);
+  };
+  const roundsOk = (rounds: Round[]) => rounds.every((r) => r.tables.every(tableOk));
+  if (!known(t.seating) || !roundsOk(t.rounds)) return false;
+  if (t.playoff && (!known(t.playoff.seeds) || t.playoff.rounds.length === 0 || !roundsOk(t.playoff.rounds))) return false;
+  return true;
+}
+
 /** Проверяет форму данных. Возвращает null, если хоть что-то не так: частично битые данные не принимаем. */
 export function validateState(x: unknown): AppState | null {
   if (!isObj(x)) return null;
@@ -108,6 +131,7 @@ export function validateState(x: unknown): AppState | null {
   const tournaments = x.tournaments ?? [];
   if (!isArr(roster) || !roster.every(isRosterPlayer)) return null;
   if (!isArr(tournaments) || !tournaments.every(isTournament)) return null;
+  if (!tournaments.every(isConsistent)) return null;
   return { roster, tournaments };
 }
 

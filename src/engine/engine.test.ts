@@ -4,6 +4,7 @@ import { computeStandings } from './standings';
 import { computePlayerStats } from './stats';
 import {
   canStartNextRound,
+  missingResults,
   createTournament,
   isRoundComplete,
   setFinished,
@@ -259,5 +260,16 @@ describe('исправления', () => {
     expect(computeStandings(t).map((s) => s.rank)).toEqual([1, 1, 3, 3]);
     t = setResult(t, 1, 2, { kind: 'duel', wins: [2, 1] });
     expect(computeStandings(t).map((s) => s.rank)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('пустой результат в прошлом раунде не даёт идти дальше', () => {
+    const rng = seededRng(11);
+    let t = createTournament({ name: 't', format: 'draft', players: names(4), totalRounds: 3 }, rng);
+    t = playRound(startNextRound(t, rng), rng);
+    t = playRound(startNextRound(t, rng), rng);
+    expect(canStartNextRound(t)).toBe(true);
+    const holed = setResult(t, 1, 1, null);
+    expect(missingResults(holed)).toEqual([{ round: 1, table: 1 }]);
+    expect(canStartNextRound(holed)).toBe(false);
   });
 });

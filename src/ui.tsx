@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { Format } from './engine/types';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { isTimerRunning, timerRemaining } from './engine/timer';
+import type { Format, Tournament } from './engine/types';
 
 /** Пять цветов маны: по ним раскрашиваются аватары игроков. */
 export const MANA = ['#f0e6c0', '#4aa3df', '#9a86c4', '#e5604a', '#45b07a'];
@@ -228,4 +229,26 @@ export function daysAgoLabel(time: number, now = Date.now()): string {
   if (n <= 0) return 'сегодня';
   if (n === 1) return 'вчера';
   return `${n} ${plural(n, ['день', 'дня', 'дней'])} назад`;
+}
+
+/**
+ * Сигнал, когда время раунда вышло. Вешается на экран целиком (турнир, счётчик жизней из турнира),
+ * чтобы писк не зависел от того, какая вкладка открыта. Срабатывает только в момент, когда время
+ * кончилось у нас на глазах, а не при каждом открытии экрана.
+ */
+function useRoundAlarm(t: Tournament | undefined) {
+  const running = !!t && !t.finished && !t.playoff && isTimerRunning(t);
+  const now = useNow(running);
+  const left = t && running ? timerRemaining(t, now) : null;
+  const prev = useRef(left);
+  useEffect(() => {
+    if (left !== null && prev.current !== null && prev.current > 0 && left <= 0) alarm();
+    prev.current = left;
+  }, [left]);
+}
+
+/** Невидимый компонент с сигналом таймера: раз в четверть секунды перерисовывается только он, а не весь экран. */
+export function RoundAlarm({ t }: { t: Tournament | undefined }) {
+  useRoundAlarm(t);
+  return null;
 }

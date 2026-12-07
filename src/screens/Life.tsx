@@ -31,13 +31,14 @@ import {
   setLifeGame,
   setLifeSettings,
   undoLife,
+  useAppState,
   useCanUndoLife,
   useLifeGame,
   useLifeSettings,
   type ScreenMode,
 } from '../store';
 import { lifeBackHref } from '../nav';
-import { MANA, Segmented, Stepper, useWakeLock } from '../ui';
+import { MANA, RoundAlarm, Segmented, Stepper, useWakeLock } from '../ui';
 
 /** Случайность для кубиков — криптографическая: чтобы ни у кого не было сомнений в честности броска. */
 const fairRng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -63,6 +64,13 @@ function seatsFor(n: number): Seat[] {
 }
 
 const confirmReset = (g: LifeGame, text: string) => !inProgress(g) || confirm(text);
+
+/** Счётчик открыт из турнира (#/life/<id>): сигнал таймера раунда должен прозвучать и здесь. */
+function TournamentAlarm() {
+  const { tournaments } = useAppState();
+  const id = location.hash.match(/^#\/life\/(.+)$/)?.[1];
+  return <RoundAlarm t={id ? tournaments.find((x) => x.id === id) : undefined} />;
+}
 
 export function Life() {
   const game = useLifeGame();
@@ -98,6 +106,7 @@ export function Life() {
 
   return (
     <div className={`life-screen ${game.players.length === 2 ? 'duo' : ''}`} onPointerDownCapture={touch}>
+      <TournamentAlarm />
       <div className="life-board">
         {game.players.map((p, i) => (
           <LifeTile key={p.id} game={game} player={p} index={i} seat={seats[i]} onOpen={() => setPanel(p.id)} />

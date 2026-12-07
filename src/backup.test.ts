@@ -56,4 +56,22 @@ describe('резервная копия', () => {
   it('имя файла копии содержит дату', () => {
     expect(backupFileName(new Date(2026, 11, 7))).toBe('magicpair-2026-12-07.json');
   });
+
+  it('не принимает копию, где за столом сидит игрок не из турнира или результат не подходит столу', () => {
+    const broken = (edit: (t: any) => void) => {
+      const data = JSON.parse(serializeBackup(sampleState(), 0));
+      edit(data.tournaments[0]);
+      return parseBackup(JSON.stringify(data)).ok;
+    };
+    expect(broken(() => {})).toBe(true);
+    expect(broken((t) => (t.rounds[0].tables[0].playerIds[1] = 'ghost'))).toBe(false);
+    expect(broken((t) => (t.rounds[0].tables[0].playerIds = []))).toBe(false);
+    expect(broken((t) => (t.rounds[0].tables[0].result = { kind: 'bye' }))).toBe(false);
+    expect(broken((t) => (t.rounds[0].tables[0].result = { kind: 'pod', winnerId: 'ghost' }))).toBe(false);
+    expect(broken((t) => (t.rounds[0].tables[0].result = { kind: 'duel', wins: [-1, 2] }))).toBe(false);
+    expect(broken((t) => t.seating.push('ghost'))).toBe(false);
+    expect(broken((t) => t.players.push({ ...t.players[0] }))).toBe(false);
+    expect(broken((t) => (t.playoff = { seeds: ['ghost'], rounds: [{ number: 1, tables: [] }] }))).toBe(false);
+    expect(broken((t) => (t.playoff = { seeds: [], rounds: [] }))).toBe(false);
+  });
 });

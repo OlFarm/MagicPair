@@ -61,6 +61,35 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+// Приложение может быть открыто дважды (вкладка и установленное приложение). Каждая копия пишет
+// состояние целиком, поэтому без этой подписки отставшая вкладка затирала свежие результаты соседней.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== localStorage) return;
+    if (e.key === KEY || e.key === null) {
+      if (e.key === KEY && e.newValue !== null) {
+        const parsed = parseStored(e.newValue);
+        if (!parsed) return; // сосед записал что-то нечитаемое — остаёмся при своих данных
+        state = parsed;
+      } else {
+        state = EMPTY_STATE;
+      }
+      notify();
+    }
+    if (e.key === LIFE_KEY && e.newValue !== null) {
+      try {
+        const g = parseLifeGame(JSON.parse(e.newValue));
+        if (!g) return;
+        life = g;
+        lifeUndo = [];
+        notify();
+      } catch {
+        // мусор от соседа не берём
+      }
+    }
+  });
+}
+
 export const useAppState = () => useSyncExternalStore(subscribe, () => state);
 export const useStorageStatus = () => useSyncExternalStore(subscribe, () => status);
 

@@ -63,6 +63,11 @@ function byeSet(t: Tournament): Set<string> {
 
 export const isRoundComplete = (r: Round) => r.tables.every((tb) => tb.result !== null);
 
+/** Столы без результата во всех раундах швейцарки, не только в последнем. */
+export function missingResults(t: Tournament): { round: number; table: number }[] {
+  return t.rounds.flatMap((r) => r.tables.filter((tb) => tb.result === null).map((tb) => ({ round: r.number, table: tb.number })));
+}
+
 export const activePlayerCount = (t: Tournament) => t.players.filter((p) => !p.dropped).length;
 
 /** Хватает ли активных игроков на раунд: драфт — от 2, Commander — от 3. */
@@ -70,8 +75,8 @@ export const enoughPlayers = (t: Tournament) => activePlayerCount(t) >= MIN_PLAY
 
 export function canStartNextRound(t: Tournament): boolean {
   if (t.finished || t.rounds.length >= t.totalRounds || !enoughPlayers(t)) return false;
-  const last = t.rounds[t.rounds.length - 1];
-  return !last || isRoundComplete(last);
+  // Результат прошлого раунда можно снять при правке — пока он пуст, дальше не идём.
+  return missingResults(t).length === 0;
 }
 
 export function startNextRound(t: Tournament, rng: Rng = Math.random): Tournament {
