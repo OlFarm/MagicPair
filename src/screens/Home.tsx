@@ -50,7 +50,7 @@ function StorageNotice() {
             className="btn small primary"
             onClick={() => {
               const raw = getBrokenData();
-              if (raw !== null) downloadFile(`podpair-повреждённые-${backupFileName().slice(8)}`, raw);
+              if (raw !== null) downloadFile(`magicpair-повреждённые-${backupFileName().slice("magicpair-".length)}`, raw);
             }}
           >
             Сохранить файлом
@@ -144,7 +144,7 @@ export function Home() {
     <div className="page">
       <header className="hero">
         <img src="./icon.svg" alt="" width={72} height={72} />
-        <h1>PodPair</h1>
+        <h1>MagicPair</h1>
         <p>Рассадка, паринги и таблица для драфта и Commander</p>
       </header>
 

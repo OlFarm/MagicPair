@@ -1,4 +1,4 @@
-# Сборка и публикация PodPair на GitHub Pages при каждом пуше в main.
+# Сборка и публикация MagicPair на GitHub Pages при каждом пуше в main.
 name: Деплой на GitHub Pages
 
 on:

@@ -18,7 +18,7 @@ export interface AppState {
 export const EMPTY_STATE: AppState = { roster: [], tournaments: [] };
 
 /** Метка файла копии, чтобы не принять за копию чужой JSON. */
-const BACKUP_APP = 'podpair';
+const BACKUP_APP = 'podpair'; // внутренняя метка формата копии, не менять: по ней читаются старые файлы
 const BACKUP_VERSION = 1;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -130,10 +130,10 @@ export function parseBackup(text: string): BackupParse {
   try {
     data = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'Файл не читается: это не копия PodPair или он повреждён.' };
+    return { ok: false, error: 'Файл не читается: это не копия MagicPair или он повреждён.' };
   }
   if (!isObj(data) || data.app !== BACKUP_APP) {
-    return { ok: false, error: 'Это не файл копии PodPair.' };
+    return { ok: false, error: 'Это не файл копии MagicPair.' };
   }
   if (!isNum(data.version) || data.version > BACKUP_VERSION) {
     return { ok: false, error: 'Копия сделана в более новой версии приложения. Обновите приложение и попробуйте снова.' };
@@ -143,8 +143,8 @@ export function parseBackup(text: string): BackupParse {
   return { ok: true, state };
 }
 
-/** Имя файла копии: podpair-2026-12-07.json */
+/** Имя файла копии: magicpair-2026-12-07.json */
 export function backupFileName(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `podpair-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
+  return `magicpair-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
 }

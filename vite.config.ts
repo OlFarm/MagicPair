@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'PodPair — паринги для драфта и Commander',
-        short_name: 'PodPair',
+        name: 'MagicPair — паринги для драфта и Commander',
+        short_name: 'MagicPair',
         description: 'Рассадка, паринги и таблица для турниров по настольным карточным играм.',
         lang: 'ru',
         display: 'standalone',

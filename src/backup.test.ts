@@ -54,6 +54,6 @@ describe('резервная копия', () => {
   });
 
   it('имя файла копии содержит дату', () => {
-    expect(backupFileName(new Date(2026, 11, 7))).toBe('podpair-2026-12-07.json');
+    expect(backupFileName(new Date(2026, 11, 7))).toBe('magicpair-2026-12-07.json');
   });
 });
