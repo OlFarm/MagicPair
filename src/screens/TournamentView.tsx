@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  advancePlayoff,
+  canAdvancePlayoff,
+  finalStandings,
+  playoffChampion,
+  playoffSizes,
+  setPlayoffResult,
+  stageLabel,
+  startPlayoff,
+  tableWinner,
+  undoPlayoffRound,
+} from '../engine/playoff';
 import { computeStandings, type Standing } from '../engine/standings';
 import {
+  addPlayer,
   enoughPlayers,
+  repeatTables,
   reshuffleSeating,
   setFinished,
   setResult,
   startNextRound,
+  swapPlayers,
   toggleDrop,
   undoLastRound,
 } from '../engine/tournament';
@@ -26,8 +41,17 @@ import {
   stopwatchElapsed,
   timerRemaining,
 } from '../engine/timer';
-import { MIN_PLAYERS, ROUND_MINUTES_RANGE, type Player, type Result, type Table, type Tournament } from '../engine/types';
-import { updateTournament, useAppState } from '../store';
+import {
+  MIN_PLAYERS,
+  ROUND_MINUTES_RANGE,
+  type Player,
+  type Result,
+  type Round,
+  type Table,
+  type Tournament,
+} from '../engine/types';
+import { resultsText, shareImage, shareText, type ShareOutcome } from '../share';
+import { ensureRosterPlayer, updateTournament, useAppState } from '../store';
 import {
   alarm,
   Avatar,
@@ -42,18 +66,23 @@ import {
   useWakeLock,
 } from '../ui';
 
-type Tab = 'seating' | 'rounds' | 'standings';
+type Tab = 'seating' | 'rounds' | 'playoff' | 'standings';
 
 interface Ctx {
   player: (id: string) => Player;
   color: (id: string) => number;
 }
 
+const PAST_ROUND_WARNING =
+  'Этот раунд уже закончился. Новый результат пересчитает таблицу, но пары следующих раундов останутся прежними. Изменить?';
+
 export function TournamentView({ id }: { id: string }) {
   const { tournaments } = useAppState();
   const t = tournaments.find((x) => x.id === id);
   const [tab, setTab] = useState<Tab | null>(null);
   const [roundSel, setRoundSel] = useState<number | null>(null);
+  const [swapMode, setSwapMode] = useState(false);
+  const [board, setBoard] = useState<{ title: string; tables: Table[] } | null>(null);
 
   if (!t) {
     return (
@@ -69,28 +98,36 @@ export function TournamentView({ id }: { id: string }) {
   const ctx: Ctx = { player: (pid) => byId.get(pid)!, color: (pid) => colorOf.get(pid) ?? 0 };
   const update = (fn: (x: Tournament) => Tournament) => updateTournament(id, fn);
 
+  const playoff = t.playoff;
   const started = t.rounds.length > 0;
   const last = t.rounds.at(-1);
   const round = t.rounds.find((r) => r.number === (roundSel ?? last?.number));
   const pending = last ? last.tables.filter((tb) => !tb.result).length : 0;
-  const editable = !t.finished && !!round && round === last;
+  // Швейцарку можно править, пока турнир не завершён и не начат плей-офф (он посеян по её итогам).
+  const swissOpen = !t.finished && !playoff;
+  const isCurrent = !!round && round === last;
   const standings = computeStandings(t);
-  const activeTab = tab ?? (started ? 'rounds' : 'seating');
+  const final = finalStandings(t);
+  const champion = playoffChampion(t);
+  const activeTab = tab ?? (playoff ? 'playoff' : started ? 'rounds' : 'seating');
 
   const tabs: { value: Tab; label: string }[] = [];
-  if (started) tabs.push({ value: 'rounds', label: 'Раунды' }, { value: 'standings', label: 'Таблица' });
+  if (started) tabs.push({ value: 'rounds', label: 'Раунды' });
+  if (playoff) tabs.push({ value: 'playoff', label: 'Плей-офф' });
+  if (started) tabs.push({ value: 'standings', label: 'Таблица' });
   if (t.format === 'draft') tabs.push({ value: 'seating', label: 'Рассадка' });
 
   const nextRound = () => {
     // Раунд 1 начинается — значит, драфт закончился: останавливаем его секундомер.
     update((x) => startNextRound(x.rounds.length === 0 ? stopDraftClock(x, Date.now()) : x));
     setRoundSel(null);
+    setSwapMode(false);
     setTab('rounds');
   };
 
   const finish = () => {
     update((x) => setFinished(x, true));
-    setTab('standings');
+    setTab(playoff ? 'playoff' : 'standings');
     window.scrollTo(0, 0);
   };
   const tooFew = !enoughPlayers(t);
@@ -102,6 +139,28 @@ export function TournamentView({ id }: { id: string }) {
         Исправить результаты
       </button>
     );
+  } else if (playoff) {
+    const lastP = playoff.rounds.at(-1)!;
+    const undecided = lastP.tables.filter((tb) => !tableWinner(tb)).length;
+    if (champion) {
+      cta = (
+        <button className="btn primary big" type="button" onClick={finish}>
+          Завершить турнир
+        </button>
+      );
+    } else if (canAdvancePlayoff(t)) {
+      cta = (
+        <button className="btn primary big" type="button" onClick={() => update(advancePlayoff)}>
+          {stageLabel(lastP.tables.length / 2, t.format)} →
+        </button>
+      );
+    } else {
+      cta = (
+        <button className="btn primary big" type="button" disabled>
+          Ждём победителей: {undecided}
+        </button>
+      );
+    }
   } else if (tooFew && (!started || (pending === 0 && t.rounds.length < t.totalRounds))) {
     cta = started ? (
       <button className="btn primary big" type="button" onClick={finish}>
@@ -138,6 +197,14 @@ export function TournamentView({ id }: { id: string }) {
     );
   }
 
+  const repeats = round ? repeatTables(t, round.number) : new Set<number>();
+  const swappablePlayers = round
+    ? round.tables
+        .filter((tb) => tb.playerIds.length === 1 || !tb.result)
+        .reduce((n, tb) => n + tb.playerIds.length, 0)
+    : 0;
+  const canSwap = swissOpen && isCurrent && swappablePlayers >= 2;
+
   return (
     <div className="page with-cta">
       <TopBar
@@ -145,23 +212,35 @@ export function TournamentView({ id }: { id: string }) {
         sub={
           <>
             <span className={`badge ${t.format}`}>{FORMAT_LABEL[t.format]}</span> {playersLabel(t.players.length)} ·{' '}
-            {t.totalRounds} р.
+            {t.totalRounds} р.{playoff && ' + плей-офф'}
           </>
         }
       />
 
-      {t.finished && <Winner standings={standings} ctx={ctx} />}
+      {t.finished && <Winner standings={final} ctx={ctx} playoff={!!champion} />}
 
-      {tabs.length > 1 && <Segmented value={activeTab} options={tabs} onChange={setTab} />}
+      {tabs.length > 1 && (
+        <Segmented
+          value={activeTab}
+          options={tabs}
+          onChange={(v) => {
+            setTab(v);
+            setSwapMode(false);
+          }}
+        />
+      )}
 
       {activeTab === 'seating' && (
         <>
           <DraftClock t={t} update={update} />
           <Seating t={t} ctx={ctx} />
           {!started && (
-            <button className="btn ghost" type="button" onClick={() => update((x) => reshuffleSeating(x))}>
-              Перемешать места
-            </button>
+            <>
+              <button className="btn ghost" type="button" onClick={() => update((x) => reshuffleSeating(x))}>
+                Перемешать места
+              </button>
+              <AddPlayer t={t} update={update} />
+            </>
           )}
         </>
       )}
@@ -175,7 +254,10 @@ export function TournamentView({ id }: { id: string }) {
                   key={r.number}
                   type="button"
                   className={r === round ? 'on' : ''}
-                  onClick={() => setRoundSel(r.number)}
+                  onClick={() => {
+                    setRoundSel(r.number);
+                    setSwapMode(false);
+                  }}
                 >
                   Раунд {r.number}
                 </button>
@@ -184,23 +266,67 @@ export function TournamentView({ id }: { id: string }) {
           )}
           {t.rounds.length === 1 && <h2>Раунд 1</h2>}
 
-          {editable && <RoundClock key={round.number} t={t} update={update} />}
+          {swissOpen && isCurrent && <RoundClock key={round.number} t={t} update={update} />}
 
-          <div className="tables">
-            {round.tables.map((tb) => {
-              const onResult = (res: Result | null) => update((x) => setResult(x, round.number, tb.number, res));
-              const key = `${round.number}-${tb.number}`;
-              if (tb.playerIds.length === 1) return <ByeTable key={key} table={tb} ctx={ctx} />;
-              return t.format === 'draft' ? (
-                <DuelTable key={key} table={tb} ctx={ctx} editable={editable} onResult={onResult} />
-              ) : (
-                <PodTable key={key} table={tb} ctx={ctx} editable={editable} onResult={onResult} />
-              );
-            })}
+          <div className="toolbar">
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => setBoard({ title: `Раунд ${round.number}`, tables: round.tables })}
+            >
+              Показать пары игрокам
+            </button>
+            {canSwap && (
+              <button
+                type="button"
+                className={`btn ghost small ${swapMode ? 'on' : ''}`}
+                aria-pressed={swapMode}
+                onClick={() => setSwapMode(!swapMode)}
+              >
+                {swapMode ? 'Готово' : 'Поменять игроков'}
+              </button>
+            )}
           </div>
 
-          {!editable && !t.finished && <p className="hint center">Прошлые раунды закрыты для правок.</p>}
-          {editable && (t.format === 'draft' || round.number > 1) && (
+          {swapMode && canSwap ? (
+            <SwapRound
+              round={round}
+              ctx={ctx}
+              repeats={repeats}
+              commander={t.format === 'commander'}
+              onSwap={(a, b) => update((x) => swapPlayers(x, a, b))}
+            />
+          ) : (
+            <div className="tables">
+              {round.tables.map((tb) => (
+                <TableCard
+                  key={`${round.number}-${tb.number}`}
+                  t={t}
+                  table={tb}
+                  ctx={ctx}
+                  editable={swissOpen}
+                  confirmEdit={isCurrent ? undefined : PAST_ROUND_WARNING}
+                  repeat={repeats.has(tb.number)}
+                  onResult={(res) => update((x) => setResult(x, round.number, tb.number, res))}
+                />
+              ))}
+            </div>
+          )}
+
+          {playoff && !t.finished && (
+            <p className="hint center">Идёт плей-офф: результаты швейцарки больше не меняются.</p>
+          )}
+          {!playoff && isCurrent && playoffSizes(t).length > 0 && (
+            <PlayoffOffer
+              t={t}
+              onStart={(size) => {
+                update((x) => startPlayoff(x, size));
+                setTab('playoff');
+                window.scrollTo(0, 0);
+              }}
+            />
+          )}
+          {swissOpen && isCurrent && (t.format === 'draft' || round.number > 1) && (
             <button
               className="btn text"
               type="button"
@@ -208,6 +334,7 @@ export function TournamentView({ id }: { id: string }) {
                 if (confirm(`Отменить раунд ${round.number}? Паринги и результаты этого раунда будут удалены.`)) {
                   update(undoLastRound);
                   setRoundSel(null);
+                  setSwapMode(false);
                   setTab(null);
                 }
               }}
@@ -218,16 +345,39 @@ export function TournamentView({ id }: { id: string }) {
         </>
       )}
 
-      {activeTab === 'standings' && (
-        <StandingsTable t={t} standings={standings} ctx={ctx} onDrop={(pid) => update((x) => toggleDrop(x, pid))} />
+      {activeTab === 'playoff' && playoff && (
+        <PlayoffView
+          t={t}
+          ctx={ctx}
+          update={update}
+          onShow={(title, tables) => setBoard({ title, tables })}
+          onUndone={() => {
+            if (playoff.rounds.length <= 1) setTab('rounds');
+          }}
+        />
       )}
 
-      {tooFew && !t.finished && (
+      {activeTab === 'standings' && (
+        <>
+          <StandingsTable
+            t={t}
+            standings={champion ? final : standings}
+            ctx={ctx}
+            onDrop={(pid) => update((x) => toggleDrop(x, pid))}
+          />
+          {!t.finished && !playoff && <AddPlayer t={t} update={update} />}
+          <SharePanel t={t} standings={champion ? final : standings} />
+        </>
+      )}
+
+      {tooFew && !t.finished && !playoff && (
         <p className="hint center">
           Для следующего раунда нужно минимум {MIN_PLAYERS[t.format]} активных игрока — верните кого-нибудь из дропа
           или завершите турнир.
         </p>
       )}
+
+      {board && <PairingsBoard title={board.title} tables={board.tables} ctx={ctx} onClose={() => setBoard(null)} />}
 
       <div className="cta">{cta}</div>
     </div>
@@ -400,42 +550,111 @@ function Seating({ t, ctx }: { t: Tournament; ctx: Ctx }) {
   );
 }
 
-function DuelTable({
-  table,
-  ctx,
-  editable,
-  onResult,
-}: {
+/** Карточка стола: выбирает вид по числу игроков и формату. */
+function TableCard({ t, ...props }: TableProps & { t: Tournament }) {
+  if (props.table.playerIds.length === 1) return <ByeTable table={props.table} ctx={props.ctx} />;
+  return t.format === 'draft' ? <DuelTable {...props} /> : <PodTable {...props} />;
+}
+
+interface TableProps {
   table: Table;
   ctx: Ctx;
   editable: boolean;
+  /** Если задан — перед правкой уже введённого результата спрашиваем подтверждение. */
+  confirmEdit?: string;
+  repeat?: boolean;
+  /** Плей-офф: ничья не годится, нужен победитель. */
+  requireWinner?: boolean;
   onResult: (r: Result | null) => void;
+}
+
+/**
+ * Защита от случайных нажатий: введённый результат «запирается», и поменять его можно только
+ * через кнопку «Изменить». Так прокрутка списка пальцем не испортит счёт соседнего стола.
+ */
+function useLock(done: boolean, editable: boolean, confirmEdit?: string) {
+  const [open, setOpen] = useState(false);
+  return {
+    locked: !editable || (done && !open),
+    canUnlock: editable && done && !open,
+    canLock: editable && done && open,
+    unlock: () => {
+      if (!confirmEdit || confirm(confirmEdit)) setOpen(true);
+    },
+    lock: () => setOpen(false),
+  };
+}
+
+function TableHead({
+  title,
+  status,
+  repeat,
+  lock,
+}: {
+  title: string;
+  status: string;
+  repeat?: boolean;
+  lock: ReturnType<typeof useLock>;
 }) {
-  const [score, setScore] = useState<(number | null)[]>(
-    table.result?.kind === 'duel' ? [...table.result.wins] : [null, null],
+  return (
+    <div className="table-head">
+      <span>
+        {title}
+        {repeat && <span className="tag warn">Повторная встреча</span>}
+      </span>
+      <span className="table-status">
+        <span className="muted">{status}</span>
+        {lock.canUnlock && (
+          <button type="button" className="link-btn" onClick={lock.unlock}>
+            Изменить
+          </button>
+        )}
+        {lock.canLock && (
+          <button type="button" className="link-btn" onClick={lock.lock}>
+            Готово
+          </button>
+        )}
+      </span>
+    </div>
   );
+}
+
+function DuelTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, onResult }: TableProps) {
+  const init = table.result?.kind === 'duel' ? table.result : null;
+  const [score, setScore] = useState<(number | null)[]>(init ? [...init.wins] : [null, null]);
+  const [drawn, setDrawn] = useState(init?.draws ?? 0);
 
   // Актуальный счёт держим в ref: два быстрых нажатия подряд не должны затирать друг друга.
-  const latest = useRef(score);
+  const latest = useRef({ score, drawn });
+  const done = score[0] !== null && score[1] !== null;
+  const lock = useLock(done, editable, confirmEdit);
+
+  const emit = (next: (number | null)[], d: number) => {
+    latest.current = { score: next, drawn: d };
+    setScore(next);
+    setDrawn(d);
+    const [a, b] = next;
+    const complete = a !== null && b !== null;
+    onResult(complete ? { kind: 'duel', wins: [a, b], ...(d ? { draws: d } : {}) } : null);
+    if (complete) lock.lock();
+  };
 
   const pick = (side: number, value: number) => {
-    const next = [...latest.current];
+    const next = [...latest.current.score];
     next[side] = next[side] === value ? null : value;
     // Матч до двух побед: 2–2 невозможен, поэтому сбрасываем счёт соперника.
     if (next[0] === 2 && next[1] === 2) next[1 - side] = null;
-    latest.current = next;
-    setScore(next);
-    const [a, b] = next;
-    onResult(a !== null && b !== null ? { kind: 'duel', wins: [a, b] } : null);
+    emit(next, latest.current.drawn);
   };
 
-  const done = score[0] !== null && score[1] !== null;
+  const tie = done && score[0] === score[1];
+  let status = 'Введите счёт';
+  if (done && requireWinner && tie) status = 'Нужен победитель';
+  else if (done) status = `${score[0]}–${score[1]}${drawn ? `–${drawn}` : ''}${tie ? ', ничья' : ''}`;
+
   return (
-    <div className={`card table-card ${done ? 'done' : ''}`}>
-      <div className="table-head">
-        <span>Стол {table.number}</span>
-        {done && <span className="muted">{score[0] === score[1] ? 'Ничья' : 'Сыграно'}</span>}
-      </div>
+    <div className={`card table-card ${done && !(requireWinner && tie) ? 'done' : ''}`}>
+      <TableHead title={`Стол ${table.number}`} status={status} repeat={repeat} lock={lock} />
       {table.playerIds.map((pid, side) => {
         const p = ctx.player(pid);
         const won = done && score[side]! > score[1 - side]!;
@@ -449,7 +668,7 @@ function DuelTable({
                   key={v}
                   type="button"
                   className={score[side] === v ? 'on' : ''}
-                  disabled={!editable}
+                  disabled={lock.locked}
                   onClick={() => pick(side, v)}
                 >
                   {v}
@@ -459,31 +678,39 @@ function DuelTable({
           </div>
         );
       })}
+      {!lock.locked && (
+        <button
+          type="button"
+          className={`btn ghost small ${drawn ? 'on' : ''}`}
+          aria-pressed={drawn > 0}
+          onClick={() => emit(latest.current.score, latest.current.drawn ? 0 : 1)}
+        >
+          Была ничейная игра{drawn ? ' ✓' : ''}
+        </button>
+      )}
     </div>
   );
 }
 
-function PodTable({
-  table,
-  ctx,
-  editable,
-  onResult,
-}: {
-  table: Table;
-  ctx: Ctx;
-  editable: boolean;
-  onResult: (r: Result | null) => void;
-}) {
+function PodTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, onResult }: TableProps) {
   const res = table.result?.kind === 'pod' ? table.result : null;
   const winner = res?.winnerId ?? null;
   const draw = !!res && res.winnerId === null;
+  const lock = useLock(!!res, editable, confirmEdit);
+
+  const set = (r: Result | null) => {
+    onResult(r);
+    if (r) lock.lock();
+  };
 
   return (
     <div className={`card table-card ${res ? 'done' : ''}`}>
-      <div className="table-head">
-        <span>Стол {table.number}</span>
-        <span className="muted">{res ? (draw ? 'Ничья' : 'Сыграно') : 'Выберите победителя'}</span>
-      </div>
+      <TableHead
+        title={`Стол ${table.number}`}
+        status={res ? (draw ? 'Ничья' : 'Сыграно') : 'Выберите победителя'}
+        repeat={repeat}
+        lock={lock}
+      />
       {table.playerIds.map((pid, i) => {
         const p = ctx.player(pid);
         return (
@@ -491,9 +718,9 @@ function PodTable({
             key={pid}
             type="button"
             className={`pod-row ${winner === pid ? 'won' : ''}`}
-            disabled={!editable}
+            disabled={lock.locked}
             aria-pressed={winner === pid}
-            onClick={() => onResult(winner === pid ? null : { kind: 'pod', winnerId: pid })}
+            onClick={() => set(winner === pid ? null : { kind: 'pod', winnerId: pid })}
           >
             <span className="turn" title="Порядок хода">
               {i + 1}
@@ -504,15 +731,17 @@ function PodTable({
           </button>
         );
       })}
-      <button
-        type="button"
-        className={`btn ghost small ${draw ? 'on' : ''}`}
-        disabled={!editable}
-        aria-pressed={draw}
-        onClick={() => onResult(draw ? null : { kind: 'pod', winnerId: null })}
-      >
-        Ничья
-      </button>
+      {!requireWinner && (
+        <button
+          type="button"
+          className={`btn ghost small ${draw ? 'on' : ''}`}
+          disabled={lock.locked}
+          aria-pressed={draw}
+          onClick={() => set(draw ? null : { kind: 'pod', winnerId: null })}
+        >
+          Ничья
+        </button>
+      )}
     </div>
   );
 }
@@ -533,6 +762,337 @@ function ByeTable({ table, ctx }: { table: Table; ctx: Ctx }) {
   );
 }
 
+/** Ручная правка пар: нажать на двух игроков — они поменяются местами. */
+function SwapRound({
+  round,
+  ctx,
+  repeats,
+  commander,
+  onSwap,
+}: {
+  round: Round;
+  ctx: Ctx;
+  repeats: Set<number>;
+  commander: boolean;
+  onSwap: (a: string, b: string) => void;
+}) {
+  const [sel, setSel] = useState<string | null>(null);
+  const tap = (pid: string) => {
+    if (sel === null) setSel(pid);
+    else if (sel === pid) setSel(null);
+    else {
+      onSwap(sel, pid);
+      setSel(null);
+    }
+  };
+
+  return (
+    <>
+      <p className="notice">
+        Нажмите на двух игроков, чтобы поменять их местами.
+        {commander && ' Внутри одного стола так меняется порядок хода.'} Столы с введённым результатом не меняются.
+      </p>
+      <div className="tables">
+        {round.tables.map((tb) => {
+          const bye = tb.playerIds.length === 1;
+          const fixed = !bye && tb.result !== null;
+          return (
+            <div key={tb.number} className={`card table-card ${fixed ? 'fixed' : ''}`}>
+              <div className="table-head">
+                <span>
+                  {bye ? 'Бай' : `Стол ${tb.number}`}
+                  {repeats.has(tb.number) && <span className="tag warn">Повторная встреча</span>}
+                </span>
+                {fixed && <span className="muted">Результат введён</span>}
+              </div>
+              {tb.playerIds.map((pid, i) => {
+                const p = ctx.player(pid);
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    aria-label={p.name}
+                    className={`pod-row ${sel === pid ? 'picked' : ''}`}
+                    disabled={fixed}
+                    aria-pressed={sel === pid}
+                    onClick={() => tap(pid)}
+                  >
+                    {commander && !bye && <span className="turn">{i + 1}</span>}
+                    <Avatar index={ctx.color(pid)} name={p.name} />
+                    <span className="grow ellipsis">{p.name}</span>
+                    {sel === pid && <span className="crown">Выбран</span>}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Пары крупным шрифтом: телефон показывают игрокам, каждый ищет себя по имени. */
+function PairingsBoard({
+  title,
+  tables,
+  ctx,
+  onClose,
+}: {
+  title: string;
+  tables: Table[];
+  ctx: Ctx;
+  onClose: () => void;
+}) {
+  useWakeLock(true);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const rows = tables
+    .flatMap((tb) =>
+      tb.playerIds.map((pid, i) => {
+        const others = tb.playerIds.filter((o) => o !== pid).map((o) => ctx.player(o).name);
+        let detail = `против ${others[0]}`;
+        if (tb.playerIds.length === 1) detail = 'победа без игры';
+        else if (tb.playerIds.length > 2) detail = `ходит ${i + 1}-м · ${others.join(', ')}`;
+        return {
+          pid,
+          name: ctx.player(pid).name,
+          where: tb.playerIds.length === 1 ? 'Бай' : `Стол ${tb.number}`,
+          detail,
+        };
+      }),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+  return (
+    <div className="board" role="dialog" aria-modal="true" aria-label={`Пары: ${title}`}>
+      <div className="board-head">
+        <h2>{title}</h2>
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Закрыть
+        </button>
+      </div>
+      <ol className="board-list">
+        {rows.map((r) => (
+          <li key={r.pid}>
+            <span className="board-name">{r.name}</span>
+            <span className="board-where">{r.where}</span>
+            <span className="board-detail">{r.detail}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function PlayoffOffer({ t, onStart }: { t: Tournament; onStart: (size: number) => void }) {
+  const sizes = playoffSizes(t);
+  const [size, setSize] = useState(sizes.at(-1)!);
+  const chosen = sizes.includes(size) ? size : sizes.at(-1)!;
+  return (
+    <section className="card playoff-offer">
+      <h3>Плей-офф</h3>
+      <p className="hint">
+        {t.format === 'draft'
+          ? 'Лучшие игроки швейцарки играют на выбывание: первый с последним из топа, второй с предпоследним и так далее. Победитель финала — чемпион.'
+          : 'Лучшие игроки швейцарки садятся за финальный стол. Его победитель — чемпион.'}{' '}
+        Можно и без плей-оффа — тогда просто завершите турнир кнопкой внизу.
+      </p>
+      {sizes.length > 1 && (
+        <Segmented
+          value={String(chosen)}
+          options={sizes.map((n) => ({ value: String(n), label: `Топ-${n}` }))}
+          onChange={(v) => setSize(Number(v))}
+        />
+      )}
+      <button type="button" className="btn ghost" onClick={() => onStart(chosen)}>
+        Начать плей-офф: топ-{chosen}
+      </button>
+    </section>
+  );
+}
+
+function PlayoffView({
+  t,
+  ctx,
+  update,
+  onShow,
+  onUndone,
+}: {
+  t: Tournament;
+  ctx: Ctx;
+  update: Update;
+  onShow: (title: string, tables: Table[]) => void;
+  onUndone: () => void;
+}) {
+  const playoff = t.playoff!;
+  const lastNumber = playoff.rounds.at(-1)!.number;
+  const seed = new Map(playoff.seeds.map((id, i) => [id, i + 1]));
+  // В плей-оффе рядом с именем виден посев: (1) — лучший по швейцарке.
+  const seeded: Ctx = { ...ctx, player: (pid) => ({ ...ctx.player(pid), name: `${ctx.player(pid).name} (${seed.get(pid)})` }) };
+
+  return (
+    <>
+      {[...playoff.rounds].reverse().map((r) => {
+        const title = stageLabel(r.tables.length, t.format);
+        const current = r.number === lastNumber;
+        return (
+          <section key={r.number} className="playoff-round">
+            <div className="toolbar">
+              <h2 className="grow">{title}</h2>
+              {current && !t.finished && (
+                <button type="button" className="btn ghost small" onClick={() => onShow(title, r.tables)}>
+                  Показать пары
+                </button>
+              )}
+            </div>
+            <div className="tables">
+              {r.tables.map((tb) => (
+                <TableCard
+                  key={`p${r.number}-${tb.number}`}
+                  t={t}
+                  table={tb}
+                  ctx={seeded}
+                  editable={!t.finished && current}
+                  requireWinner
+                  onResult={(res) => update((x) => setPlayoffResult(x, r.number, tb.number, res))}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      <p className="hint">В скобках — место после швейцарки. Ничья в плей-оффе не засчитывается: нужен победитель.</p>
+      {!t.finished && (
+        <button
+          className="btn text"
+          type="button"
+          onClick={() => {
+            const only = playoff.rounds.length === 1;
+            const msg = only
+              ? 'Отменить плей-офф? Его результаты будут удалены, а швейцарку снова можно будет править.'
+              : `Отменить стадию «${stageLabel(playoff.rounds.at(-1)!.tables.length, t.format)}»? Её результаты будут удалены.`;
+            if (confirm(msg)) {
+              update(undoPlayoffRound);
+              onUndone();
+            }
+          }}
+        >
+          {playoff.rounds.length === 1 ? 'Отменить плей-офф' : 'Отменить последнюю стадию'}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Поздняя регистрация: игрок входит в турнир с нулём очков. Так же возвращают игрока из дропа. */
+function AddPlayer({ t, update }: { t: Tournament; update: Update }) {
+  const { roster } = useAppState();
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const started = t.rounds.length > 0;
+  const active = new Set(t.players.filter((p) => !p.dropped).map((p) => p.id));
+  const suggestions = roster.filter((p) => !active.has(p.id));
+
+  const submit = (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+    const clean = name.trim().slice(0, 24);
+    if (!clean) return;
+    const known = roster.find((p) => p.name.trim().toLocaleLowerCase() === clean.toLocaleLowerCase());
+    if (known && active.has(known.id)) {
+      setNote(`${known.name} уже играет в этом турнире.`);
+      return;
+    }
+    const p = ensureRosterPlayer(clean);
+    const back = t.players.some((x) => x.id === p.id);
+    update((x) => addPlayer(x, p));
+    setName('');
+    if (back) setNote(`${p.name} снова в турнире.`);
+    else if (started) setNote(`${p.name} в турнире и сыграет со следующего раунда.`);
+    else setNote(`${p.name} получает место за столом.`);
+  };
+
+  return (
+    <section className="field">
+      <label htmlFor="late-name">{started ? 'Опоздавший игрок' : 'Добавить игрока'}</label>
+      <form className="add-row" onSubmit={submit}>
+        <input
+          id="late-name"
+          className="input"
+          value={name}
+          maxLength={24}
+          list="late-roster"
+          placeholder="Имя игрока"
+          autoComplete="off"
+          onChange={(e) => {
+            setName(e.target.value);
+            setNote('');
+          }}
+        />
+        <datalist id="late-roster">
+          {suggestions.map((p) => (
+            <option key={p.id} value={p.name} />
+          ))}
+        </datalist>
+        <button type="submit" className="btn ghost" disabled={!name.trim()}>
+          Добавить
+        </button>
+      </form>
+      <p className="hint" role="status">
+        {note || (started ? 'Войдёт со следующего раунда с нулём очков.' : '')}
+      </p>
+    </section>
+  );
+}
+
+function SharePanel({ t, standings }: { t: Tournament; standings: Standing[] }) {
+  const [msg, setMsg] = useState('');
+  const say: Record<ShareOutcome, string> = {
+    shared: '',
+    cancelled: '',
+    copied: 'Итоги скопированы — вставьте их в чат.',
+    saved: 'Картинка сохранена на устройство.',
+    failed: 'Не получилось. Попробуйте ещё раз.',
+  };
+  return (
+    <section className="field">
+      <label>Поделиться итогами</label>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn ghost small grow"
+          onClick={async () => setMsg(say[await shareText(t.name, resultsText(t, standings))])}
+        >
+          Текстом
+        </button>
+        <button
+          type="button"
+          className="btn ghost small grow"
+          onClick={async () => setMsg(say[await shareImage(t, standings)])}
+        >
+          Картинкой
+        </button>
+      </div>
+      {msg && (
+        <p className="hint" role="status">
+          {msg}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function StandingsTable({
   t,
   standings,
@@ -545,6 +1105,7 @@ function StandingsTable({
   onDrop: (id: string) => void;
 }) {
   const draft = t.format === 'draft';
+  const canDrop = !t.finished && !t.playoff;
   return (
     <>
       <div className="table-wrap">
@@ -558,7 +1119,7 @@ function StandingsTable({
               <th>OMW</th>
               {draft && <th>GW</th>}
               {draft && <th>OGW</th>}
-              {!t.finished && <th />}
+              {canDrop && <th />}
             </tr>
           </thead>
           <tbody>
@@ -580,7 +1141,7 @@ function StandingsTable({
                 <td>{pct(s.omw)}</td>
                 {draft && <td>{pct(s.gw)}</td>}
                 {draft && <td>{pct(s.ogw)}</td>}
-                {!t.finished && (
+                {canDrop && (
                   <td>
                     <button type="button" className="btn text small" onClick={() => onDrop(s.playerId)}>
                       {s.dropped ? 'Вернуть' : 'Дроп'}
@@ -594,15 +1155,18 @@ function StandingsTable({
       </div>
       <p className="hint">
         OMW — средний процент побед соперников{draft && ', GW — процент выигранных игр, OGW — то же у соперников'}. При
-        равенстве очков места делятся по этим показателям. «Дроп» убирает игрока из следующих раундов.
+        равенстве очков места делятся по этим показателям, а при полном равенстве игроки делят место.
+        {t.playoff && playoffChampion(t) && ' Верх таблицы — по итогам плей-оффа.'}
+        {canDrop && ' «Дроп» убирает игрока из следующих раундов, набранные очки остаются.'}
       </p>
     </>
   );
 }
 
-function Winner({ standings, ctx }: { standings: Standing[]; ctx: Ctx }) {
+function Winner({ standings, ctx, playoff }: { standings: Standing[]; ctx: Ctx; playoff: boolean }) {
   const [first, second, third] = standings;
   if (!first) return null;
+  const shared = second?.rank === 1;
   return (
     <section className="winner">
       <div className="confetti" aria-hidden="true">
@@ -618,19 +1182,20 @@ function Winner({ standings, ctx }: { standings: Standing[]; ctx: Ctx }) {
           />
         ))}
       </div>
-      <span className="winner-label">Победитель</span>
+      <span className="winner-label">{shared ? 'Делят первое место' : 'Победитель'}</span>
       <Avatar index={ctx.color(first.playerId)} name={first.name} size={84} />
       <h2>{first.name}</h2>
       <p>
+        {playoff && 'Чемпион плей-оффа · в швейцарке '}
         {first.points} очк. · {first.wins}-{first.losses}-{first.draws}
       </p>
       {(second || third) && (
         <div className="podium">
           {[second, third].map(
-            (s, i) =>
+            (s) =>
               s && (
                 <div key={s.playerId}>
-                  <span className="muted">{i + 2} место</span>
+                  <span className="muted">{s.rank} место</span>
                   <span className="name-cell">
                     <Avatar index={ctx.color(s.playerId)} name={s.name} size={28} />
                     <span className="ellipsis">{s.name}</span>

@@ -1486,3 +1486,150 @@ ul {
     transition: none !important;
   }
 }
+
+/* Защита от случайных нажатий: без двойного тапа-зума и выделения текста на кнопках */
+
+button {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* Панель кнопок над столами */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  vertical-align: 1px;
+}
+
+.tag.warn {
+  color: #ffb4a3;
+  background: rgba(229, 96, 74, 0.18);
+  border: 1px solid rgba(229, 96, 74, 0.45);
+}
+
+.table-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  padding: 6px 2px;
+  margin: -6px 0;
+  color: var(--gold);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pod-row.picked {
+  border-color: var(--violet);
+  background: rgba(139, 108, 246, 0.22);
+}
+
+.table-card.fixed {
+  opacity: 0.5;
+}
+
+.playoff-offer {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: rgba(242, 193, 78, 0.45);
+}
+
+.playoff-offer h3 {
+  margin: 0;
+  color: var(--gold);
+}
+
+.playoff-round {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Пары крупным шрифтом для игроков */
+
+.board {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto 12px;
+}
+
+.board-head h2 {
+  font-size: 1.8rem;
+  color: var(--gold);
+}
+
+.board-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  width: 100%;
+  max-width: 900px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 16px;
+  align-items: baseline;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.board-name {
+  font-size: 1.6rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.board-where {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.board-detail {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
