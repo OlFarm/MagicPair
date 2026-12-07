@@ -10,6 +10,8 @@ export interface NewTournament {
   players: { id: string; name: string }[];
   totalRounds: number;
   scoring?: Scoring;
+  /** Топ-N плей-оффа, 0 или нет — без плей-оффа. */
+  playoffSize?: number;
 }
 
 export function recommendedRounds(format: Format, playerCount: number): number {
@@ -33,6 +35,7 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
     rounds: [],
     scoring: input.scoring ?? DEFAULT_SCORING[input.format],
     finished: false,
+    ...(input.playoffSize ? { playoffSize: input.playoffSize } : {}),
   };
   // В драфте сначала показываем рассадку; в Commander рассадка — это и есть столы раунда 1.
   return input.format === 'commander' ? startNextRound(t, rng) : t;
@@ -173,4 +176,21 @@ export function repeatTables(t: Tournament, roundNumber: number): Set<number> {
       for (let j = i + 1; j < tb.playerIds.length; j++)
         if (before.has(pairKey(tb.playerIds[i], tb.playerIds[j]))) out.add(tb.number);
   return out;
+}
+
+/** Результаты ещё не вводились (баи не в счёт) — настройки турнира можно менять. */
+export const noResultsYet = (t: Tournament) =>
+  t.rounds.every((r) => r.tables.every((tb) => tb.playerIds.length === 1 || tb.result === null));
+
+/** Число раундов: меняется до первого результата, 1–12. */
+export function setTotalRounds(t: Tournament, n: number): Tournament {
+  if (t.finished || !noResultsYet(t)) return t;
+  return { ...t, totalRounds: Math.min(12, Math.max(1, Math.round(n))) };
+}
+
+/** Плей-офф, выбранный заранее: меняется до первого результата. 0 — без плей-оффа. */
+export function setPlayoffSize(t: Tournament, size: number): Tournament {
+  if (t.finished || t.playoff || !noResultsYet(t)) return t;
+  const { playoffSize: _, ...rest } = t;
+  return size > 0 ? { ...rest, playoffSize: size } : rest;
 }

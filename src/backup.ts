@@ -96,7 +96,8 @@ function isTournament(x: unknown): x is Tournament {
     (x.draftClock === undefined || isStopwatch(x.draftClock)) &&
     (x.roundTimer === undefined || isRoundTimer(x.roundTimer)) &&
     (x.roundMinutes === undefined || isNum(x.roundMinutes)) &&
-    (x.playoff === undefined || isPlayoff(x.playoff))
+    (x.playoff === undefined || isPlayoff(x.playoff)) &&
+    (x.playoffSize === undefined || isNum(x.playoffSize))
   );
 }
 

@@ -34,6 +34,19 @@ export function playoffSizes(t: Tournament): number[] {
   return PLAYOFF_SIZES[t.format].filter((n) => n <= active);
 }
 
+/** Варианты плей-оффа для заданного числа игроков (без «нет»). */
+export const playoffOptions = (format: Format, players: number) => PLAYOFF_SIZES[format].filter((n) => n <= players);
+
+/**
+ * Плей-офф, выбранный при создании турнира, если его можно начать сейчас.
+ * Если после дропов игроков меньше, чем мест в топе, берётся ближайший меньший размер.
+ */
+export function plannedPlayoff(t: Tournament): number | null {
+  if (!t.playoffSize) return null;
+  const fits = playoffSizes(t).filter((n) => n <= t.playoffSize!);
+  return fits.length ? fits[fits.length - 1] : null;
+}
+
 /** Победитель стола плей-оффа или null, если победителя нет (ещё не сыграно или ничья). */
 export function tableWinner(tb: Table): string | null {
   const r = tb.result;

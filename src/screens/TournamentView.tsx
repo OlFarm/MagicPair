@@ -4,7 +4,8 @@ import {
   canAdvancePlayoff,
   finalStandings,
   playoffChampion,
-  playoffSizes,
+  playoffOptions,
+  plannedPlayoff,
   setPlayoffResult,
   stageLabel,
   startPlayoff,
@@ -15,10 +16,13 @@ import { computeStandings, type Standing } from '../engine/standings';
 import {
   addPlayer,
   enoughPlayers,
+  noResultsYet,
   repeatTables,
   reshuffleSeating,
   setFinished,
+  setPlayoffSize,
   setResult,
+  setTotalRounds,
   startNextRound,
   swapPlayers,
   toggleDrop,
@@ -59,6 +63,8 @@ import {
   FORMAT_LABEL,
   pct,
   playersLabel,
+  playoffLabel,
+  PlayoffPicker,
   Segmented,
   Stepper,
   TopBar,
@@ -131,6 +137,8 @@ export function TournamentView({ id }: { id: string }) {
     window.scrollTo(0, 0);
   };
   const tooFew = !enoughPlayers(t);
+  const planned = plannedPlayoff(t);
+  const settingsOpen = !t.finished && !playoff && noResultsYet(t);
 
   let cta;
   if (t.finished) {
@@ -189,6 +197,20 @@ export function TournamentView({ id }: { id: string }) {
         Раунд {t.rounds.length + 1} →
       </button>
     );
+  } else if (planned) {
+    cta = (
+      <button
+        className="btn primary big"
+        type="button"
+        onClick={() => {
+          update((x) => startPlayoff(x, planned));
+          setTab('playoff');
+          window.scrollTo(0, 0);
+        }}
+      >
+        Плей-офф: {playoffLabel(t.format, planned).toLowerCase()} →
+      </button>
+    );
   } else {
     cta = (
       <button className="btn primary big" type="button" onClick={finish}>
@@ -212,7 +234,7 @@ export function TournamentView({ id }: { id: string }) {
         sub={
           <>
             <span className={`badge ${t.format}`}>{FORMAT_LABEL[t.format]}</span> {playersLabel(t.players.length)} ·{' '}
-            {t.totalRounds} р.{playoff && ' + плей-офф'}
+            {t.totalRounds} р.{(playoff || t.playoffSize) && ` + ${playoffLabel(t.format, playoff ? playoff.seeds.length : t.playoffSize!).toLowerCase()}`}
           </>
         }
       />
@@ -239,6 +261,7 @@ export function TournamentView({ id }: { id: string }) {
               <button className="btn ghost" type="button" onClick={() => update((x) => reshuffleSeating(x))}>
                 Перемешать места
               </button>
+              <Settings t={t} update={update} />
               <AddPlayer t={t} update={update} />
             </>
           )}
@@ -266,6 +289,7 @@ export function TournamentView({ id }: { id: string }) {
           )}
           {t.rounds.length === 1 && <h2>Раунд 1</h2>}
 
+          {settingsOpen && isCurrent && <Settings t={t} update={update} />}
           {swissOpen && isCurrent && <RoundClock key={round.number} t={t} update={update} />}
 
           <div className="toolbar">
@@ -315,16 +339,6 @@ export function TournamentView({ id }: { id: string }) {
 
           {playoff && !t.finished && (
             <p className="hint center">Идёт плей-офф: результаты швейцарки больше не меняются.</p>
-          )}
-          {!playoff && isCurrent && playoffSizes(t).length > 0 && (
-            <PlayoffOffer
-              t={t}
-              onStart={(size) => {
-                update((x) => startPlayoff(x, size));
-                setTab('playoff');
-                window.scrollTo(0, 0);
-              }}
-            />
           )}
           {swissOpen && isCurrent && (t.format === 'draft' || round.number > 1) && (
             <button
@@ -896,29 +910,35 @@ function PairingsBoard({
   );
 }
 
-function PlayoffOffer({ t, onStart }: { t: Tournament; onStart: (size: number) => void }) {
-  const sizes = playoffSizes(t);
-  const [size, setSize] = useState(sizes.at(-1)!);
-  const chosen = sizes.includes(size) ? size : sizes.at(-1)!;
+/** Настройки до первого результата: число раундов и плей-офф. */
+function Settings({ t, update }: { t: Tournament; update: Update }) {
+  const active = t.players.filter((p) => !p.dropped).length;
+  const options = playoffOptions(t.format, active);
+  const value = t.playoffSize && options.includes(t.playoffSize) ? t.playoffSize : 0;
   return (
-    <section className="card playoff-offer">
-      <h3>Плей-офф</h3>
-      <p className="hint">
-        {t.format === 'draft'
-          ? 'Лучшие игроки швейцарки играют на выбывание: первый с последним из топа, второй с предпоследним и так далее. Победитель финала — чемпион.'
-          : 'Лучшие игроки швейцарки садятся за финальный стол. Его победитель — чемпион.'}{' '}
-        Можно и без плей-оффа — тогда просто завершите турнир кнопкой внизу.
-      </p>
-      {sizes.length > 1 && (
-        <Segmented
-          value={String(chosen)}
-          options={sizes.map((n) => ({ value: String(n), label: `Топ-${n}` }))}
-          onChange={(v) => setSize(Number(v))}
+    <section className="card settings">
+      <div className="field row">
+        <div className="grow">
+          <label>Раундов</label>
+          <p className="hint">Можно менять, пока не введён ни один результат.</p>
+        </div>
+        <Stepper
+          label="Раундов"
+          value={t.totalRounds}
+          min={Math.max(1, t.rounds.length)}
+          max={12}
+          onChange={(v) => update((x) => setTotalRounds(x, v))}
         />
-      )}
-      <button type="button" className="btn ghost" onClick={() => onStart(chosen)}>
-        Начать плей-офф: топ-{chosen}
-      </button>
+      </div>
+      <div className="field">
+        <label>Плей-офф</label>
+        <PlayoffPicker
+          format={t.format}
+          options={options}
+          value={value}
+          onChange={(n) => update((x) => setPlayoffSize(x, n))}
+        />
+      </div>
     </section>
   );
 }

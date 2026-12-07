@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { playoffOptions } from '../engine/playoff';
 import { createTournament, recommendedRounds } from '../engine/tournament';
 import { DEFAULT_SCORING, MIN_PLAYERS, type Format } from '../engine/types';
 import { addTournament, ensureRosterPlayer, useAppState } from '../store';
-import { Avatar, FORMAT_LABEL, Segmented, Stepper, TopBar } from '../ui';
+import { Avatar, FORMAT_LABEL, PlayoffPicker, Segmented, Stepper, TopBar } from '../ui';
 
 const MAX_NAME = 24;
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
@@ -15,12 +16,15 @@ export function NewTournament() {
   const [input, setInput] = useState('');
   const [rounds, setRounds] = useState<number | null>(null);
   const [scoring, setScoring] = useState(DEFAULT_SCORING.commander);
+  const [playoffPick, setPlayoff] = useState(0);
 
   const date = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
   const defaultTitle = `${FORMAT_LABEL[format]} · ${date}`;
   const recommended = names.length >= MIN_PLAYERS[format] ? recommendedRounds(format, names.length) : 3;
   const totalRounds = rounds ?? recommended;
   const missing = MIN_PLAYERS[format] - names.length;
+  const playoffChoices = playoffOptions(format, names.length);
+  const playoff = playoffChoices.includes(playoffPick) ? playoffPick : 0;
   const suggestions = roster.filter((p) => !names.some((n) => same(n, p.name)));
 
   const add = (raw: string) => {
@@ -43,6 +47,7 @@ export function NewTournament() {
       players,
       totalRounds,
       scoring: format === 'commander' ? scoring : undefined,
+      playoffSize: playoff,
     });
     addTournament(t);
     location.hash = `#/t/${t.id}`;
@@ -137,6 +142,19 @@ export function NewTournament() {
           </p>
         </div>
         <Stepper label="Раундов" value={totalRounds} min={1} max={12} onChange={setRounds} />
+      </section>
+
+      <section className="field">
+        <label>Плей-офф</label>
+        <PlayoffPicker format={format} options={playoffChoices} value={playoff} onChange={setPlayoff} />
+        <p className="hint">
+          {playoff === 0
+            ? 'Победитель — лучший по таблице после всех раундов.'
+            : format === 'draft'
+              ? `После раундов лучшие ${playoff} играют на выбывание: первый с последним из топа. Победитель финала — чемпион.`
+              : `После раундов лучшие ${playoff} садятся за финальный стол, его победитель — чемпион.`}
+          {playoffChoices.length < (format === 'draft' ? 3 : 2) && ' Больше вариантов появится, когда добавите игроков.'}
+        </p>
       </section>
 
       {format === 'commander' && (

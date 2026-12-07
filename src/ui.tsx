@@ -28,6 +28,10 @@ export function plural(n: number, forms: [string, string, string]) {
 
 export const playersLabel = (n: number) => `${n} ${plural(n, ['игрок', 'игрока', 'игроков'])}`;
 
+/** «Топ-8» в драфте, «Финал на 4» в Commander; 0 — без плей-оффа. */
+export const playoffLabel = (format: Format, n: number) =>
+  n === 0 ? 'Без плей-оффа' : format === 'commander' ? `Финал на ${n}` : `Топ-${n}`;
+
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function TopBar({ title, sub, back = '#/' }: { title: string; sub?: ReactNode; back?: string }) {
@@ -101,6 +105,27 @@ export function Stepper({
         +
       </button>
     </div>
+  );
+}
+
+/** Выбор плей-оффа: «нет» и размеры, на которые хватает игроков. */
+export function PlayoffPicker({
+  format,
+  options,
+  value,
+  onChange,
+}: {
+  format: Format;
+  options: number[];
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <Segmented
+      value={String(value)}
+      options={[0, ...options].map((n) => ({ value: String(n), label: n === 0 ? 'Нет' : playoffLabel(format, n) }))}
+      onChange={(v) => onChange(Number(v))}
+    />
   );
 }
 

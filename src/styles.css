@@ -1662,3 +1662,10 @@ button {
   border-color: rgba(229, 96, 74, 0.5);
   color: #ffb4a3;
 }
+
+.settings {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

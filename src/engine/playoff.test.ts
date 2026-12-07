@@ -4,13 +4,14 @@ import {
   canAdvancePlayoff,
   finalStandings,
   playoffChampion,
+  plannedPlayoff,
   playoffSizes,
   setPlayoffResult,
   startPlayoff,
   undoPlayoffRound,
 } from './playoff';
 import { computeStandings } from './standings';
-import { addPlayer, createTournament, repeatTables, setResult, startNextRound, swapPlayers, toggleDrop } from './tournament';
+import { addPlayer, createTournament, setPlayoffSize, setTotalRounds, repeatTables, setResult, startNextRound, swapPlayers, toggleDrop } from './tournament';
 import type { Tournament } from './types';
 import { seededRng } from './util';
 
@@ -167,5 +168,30 @@ describe('правки турнира', () => {
     expect(s[0].gw).toBeCloseTo(4 / 9);
     expect(s[0].rank).toBe(1);
     expect(s[1].rank).toBe(1);
+  });
+});
+
+describe('настройки до старта', () => {
+  it('плей-офф задаётся при создании и стартует по плану; при нехватке игроков — меньший топ', () => {
+    const rng = seededRng(12);
+    let t = createTournament({ name: 't', format: 'draft', players: names(8), totalRounds: 2, playoffSize: 8 }, rng);
+    expect(plannedPlayoff(t)).toBeNull(); // швейцарка ещё не сыграна
+    t = playSwiss(t, rng);
+    expect(plannedPlayoff(t)).toBe(8);
+    t = toggleDrop(t, 'p1');
+    expect(plannedPlayoff(t)).toBe(4);
+  });
+
+  it('раунды и плей-офф меняются только до первого результата', () => {
+    const rng = seededRng(13);
+    let t = createTournament({ name: 't', format: 'commander', players: names(8), totalRounds: 3 }, rng);
+    t = setPlayoffSize(setTotalRounds(t, 5), 4);
+    expect(t.totalRounds).toBe(5);
+    expect(t.playoffSize).toBe(4);
+    expect(setTotalRounds(t, 40).totalRounds).toBe(12);
+    expect(setPlayoffSize(t, 0).playoffSize).toBeUndefined();
+    t = setResult(t, 1, 1, { kind: 'pod', winnerId: t.rounds[0].tables[0].playerIds[0] });
+    expect(setTotalRounds(t, 2)).toBe(t);
+    expect(setPlayoffSize(t, 3)).toBe(t);
   });
 });
