@@ -55,6 +55,7 @@ import {
   type Tournament,
 } from '../engine/types';
 import { resultsText, shareImage, shareText, type ShareOutcome } from '../share';
+import { lifeHref } from '../nav';
 import { ensureRosterPlayer, updateTournament, useAppState } from '../store';
 import {
   alarm,
@@ -300,6 +301,11 @@ export function TournamentView({ id }: { id: string }) {
             >
               Показать пары игрокам
             </button>
+            {swissOpen && isCurrent && (
+              <a className="btn ghost small" href={lifeHref(t.id)}>
+                Счётчик жизней
+              </a>
+            )}
             {canSwap && (
               <button
                 type="button"

@@ -23,7 +23,8 @@ export function App() {
   const route = useHash();
   if (route === '/new') return <NewTournament />;
   if (route === '/stats') return <Stats />;
-  if (route === '/life') return <Life />;
+  // #/life/<id турнира> — счётчик открыт из турнира, из меню счётчика можно вернуться обратно.
+  if (route === '/life' || route.startsWith('/life/')) return <Life />;
   if (route.startsWith('/t/')) {
     const id = route.slice(3);
     return <TournamentView key={id} id={id} />;
