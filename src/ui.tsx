@@ -104,9 +104,10 @@ export function Stepper({
   );
 }
 
-/** Сохраняет текст файлом на устройство. Работает без сети: файл собирается прямо в браузере. */
-export function downloadFile(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+/** Сохраняет текст или готовый файл на устройство. Работает без сети: файл собирается прямо в браузере. */
+export function downloadFile(name: string, data: string | Blob) {
+  const blob = typeof data === 'string' ? new Blob([data], { type: 'application/json' }) : data;
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
