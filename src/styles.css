@@ -1071,8 +1071,9 @@ ul {
 }
 
 /* Счётчик жизней
-   Экономия батареи: чисто чёрный фон (на OLED чёрные пиксели не светятся), без размытия,
-   градиентов и анимаций — перерисовывается только плитка, по которой тапнули. */
+   Экономия батареи: по умолчанию чисто чёрный фон (на OLED чёрные пиксели не светятся), без размытия
+   и постоянных анимаций — перерисовывается только плитка, по которой тапнули. Другие фоны — по выбору
+   в меню: статичные и тёмные. Движение есть только у панелей, коротко и по действию. */
 
 .life-screen {
   position: fixed;
@@ -1085,6 +1086,26 @@ ul {
   user-select: none;
   -webkit-user-select: none;
   overscroll-behavior: none;
+}
+
+/* Фоны стола. Те же классы красят образцы в меню. */
+.bg-black {
+  background: #000;
+}
+.bg-graphite {
+  background: #131316;
+}
+.bg-felt {
+  background: radial-gradient(120% 80% at 50% 50%, #12281d, #06100b);
+}
+.bg-midnight {
+  background: linear-gradient(165deg, #0d1628, #05080f);
+}
+.bg-amethyst {
+  background: radial-gradient(120% 80% at 50% 50%, #1d1433, #0a0714);
+}
+.bg-bordo {
+  background: radial-gradient(120% 80% at 50% 50%, #2b1218, #0e0608);
 }
 
 .life-board {
@@ -1105,7 +1126,6 @@ ul {
   min-height: 0;
   border-radius: 16px;
   border: 1.5px solid color-mix(in srgb, var(--mana) 55%, transparent);
-  background: #000;
   overflow: hidden;
   container-type: size;
 }
@@ -1114,7 +1134,16 @@ ul {
   grid-column: 1 / -1;
 }
 
-.life-tile.out {
+.tiles-fill .life-tile {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mana) 20%, #050505);
+}
+
+.tiles-bare .life-tile {
+  border-color: transparent;
+}
+
+.life-screen .life-tile.out {
   border-color: #333;
   opacity: 0.5;
 }
@@ -1211,7 +1240,7 @@ ul {
 }
 
 .life-tap:active {
-  background: #151515;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .life-value {
@@ -1301,12 +1330,60 @@ ul {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  --sheet-max: 88dvh;
+  animation: shade-in 0.2s ease-out;
+  transition: opacity 0.18s ease-in;
+}
+
+.sheet-backdrop.closing {
+  opacity: 0;
+}
+
+/* Панель игрока повёрнута к его месту за столом — так же, как его плитка. */
+.sheet-backdrop.rot180 {
+  transform: rotate(180deg);
+}
+
+.sheet-backdrop.rot90,
+.sheet-backdrop.rotm90 {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100dvw;
+  --sheet-max: 92dvw;
+}
+
+.sheet-backdrop.rot90 .sheet,
+.sheet-backdrop.rotm90 .sheet {
+  max-width: none;
+  padding-bottom: 20px;
+}
+
+.sheet-backdrop.rot90 {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.sheet-backdrop.rotm90 {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 .sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 88dvh;
+  max-height: var(--sheet-max);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #0a0a0a;
@@ -1318,6 +1395,12 @@ ul {
   flex-direction: column;
   gap: 6px;
   user-select: none;
+  animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.18s ease-in;
+}
+
+.sheet-backdrop.closing .sheet {
+  transform: translateY(100%);
 }
 
 .sheet-head {
@@ -1442,6 +1525,39 @@ ul {
 
 .field.row.spread {
   justify-content: space-between;
+}
+
+/* Выбор фона стола */
+
+.bg-picks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.bg-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 1px solid #2c2c2c;
+  background: none;
+  font-size: 0.88rem;
+}
+
+.bg-pick i {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #3a3a3a;
+}
+
+.bg-pick.on {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 /* Кубик */
