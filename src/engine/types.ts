@@ -1,0 +1,56 @@
+export type Format = 'draft' | 'commander';
+
+export interface Player {
+  id: string;
+  name: string;
+  dropped: boolean;
+}
+
+/**
+ * duel — матч 1 на 1, wins[i] — выигранные игры игрока playerIds[i].
+ * pod  — стол на несколько игроков, winnerId === null означает ничью.
+ * bye  — игрок без соперника, засчитывается как победа.
+ */
+export type Result =
+  | { kind: 'duel'; wins: [number, number] }
+  | { kind: 'pod'; winnerId: string | null }
+  | { kind: 'bye' };
+
+export interface Table {
+  number: number;
+  /** Для Commander порядок в массиве — это порядок хода. */
+  playerIds: string[];
+  result: Result | null;
+}
+
+export interface Round {
+  number: number;
+  tables: Table[];
+}
+
+export interface Scoring {
+  win: number;
+  draw: number;
+  loss: number;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  format: Format;
+  createdAt: number;
+  players: Player[];
+  /** Порядок мест за драфтовым столом (id игроков по кругу). */
+  seating: string[];
+  totalRounds: number;
+  rounds: Round[];
+  scoring: Scoring;
+  finished: boolean;
+}
+
+export const DEFAULT_SCORING: Record<Format, Scoring> = {
+  draft: { win: 3, draw: 1, loss: 0 },
+  commander: { win: 5, draw: 1, loss: 0 },
+};
+
+export const MIN_PLAYERS: Record<Format, number> = { draft: 2, commander: 3 };

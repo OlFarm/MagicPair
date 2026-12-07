@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react';
+import { Home } from './screens/Home';
+import { NewTournament } from './screens/NewTournament';
+import { Stats } from './screens/Stats';
+import { TournamentView } from './screens/TournamentView';
+
+// Маршруты в хеше: сайт работает из любой папки на сервере без настройки перенаправлений.
+function useHash() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const on = () => {
+      setHash(location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return hash.replace(/^#/, '') || '/';
+}
+
+export function App() {
+  const route = useHash();
+  if (route === '/new') return <NewTournament />;
+  if (route === '/stats') return <Stats />;
+  if (route.startsWith('/t/')) {
+    const id = route.slice(3);
+    return <TournamentView key={id} id={id} />;
+  }
+  return <Home />;
+}
