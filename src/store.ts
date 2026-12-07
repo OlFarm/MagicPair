@@ -1,45 +1,58 @@
 import { useSyncExternalStore } from 'react';
+import { EMPTY_STATE, parseStored, type AppState, type RosterPlayer } from './backup';
 import type { Tournament } from './engine/types';
 import { uid } from './engine/util';
 
-/** Постоянный игрок: один id на все турниры, по нему считается статистика. */
-export interface RosterPlayer {
-  id: string;
-  name: string;
-}
-
-export interface AppState {
-  roster: RosterPlayer[];
-  tournaments: Tournament[];
-}
+export type { AppState, RosterPlayer } from './backup';
 
 // Всё хранилище спрятано за этим модулем: позже сюда можно добавить синхронизацию с сервером.
 const KEY = 'podpair:v1';
+/** Сюда откладываются данные, которые не удалось прочитать, чтобы их не затёрло первое же сохранение. */
+const BROKEN_KEY = 'podpair:v1:broken';
+
+/**
+ * ok          — всё в порядке;
+ * recovered   — сохранённые данные повреждены, их копия отложена в BROKEN_KEY;
+ * unavailable — хранилище браузера недоступно (приватный режим, запрет сайта): данные живут до закрытия вкладки.
+ */
+export type StorageStatus = 'ok' | 'recovered' | 'unavailable';
+
+let status: StorageStatus = 'ok';
 
 function load(): AppState {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const data = JSON.parse(raw) as Partial<AppState>;
-      return { roster: data.roster ?? [], tournaments: data.tournaments ?? [] };
-    }
+    raw = localStorage.getItem(KEY);
   } catch {
-    // Повреждённые или недоступные данные: начинаем с пустого состояния.
+    status = 'unavailable';
+    return EMPTY_STATE;
   }
-  return { roster: [], tournaments: [] };
+  if (raw === null) return EMPTY_STATE;
+  const parsed = parseStored(raw);
+  if (parsed) return parsed;
+  // Данные есть, но не читаются. Раньше здесь начиналось пустое состояние, и первое же
+  // действие пользователя навсегда затирало историю. Теперь сначала откладываем копию.
+  try {
+    if (localStorage.getItem(BROKEN_KEY) === null) localStorage.setItem(BROKEN_KEY, raw);
+    status = 'recovered';
+  } catch {
+    status = 'unavailable';
+  }
+  return EMPTY_STATE;
 }
 
 let state = load();
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
 
 function setState(next: AppState) {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
-    // Хранилище недоступно (приватный режим): работаем в памяти.
+    status = 'unavailable';
   }
-  listeners.forEach((l) => l());
+  notify();
 }
 
 const subscribe = (l: () => void) => {
@@ -48,6 +61,34 @@ const subscribe = (l: () => void) => {
 };
 
 export const useAppState = () => useSyncExternalStore(subscribe, () => state);
+export const useStorageStatus = () => useSyncExternalStore(subscribe, () => status);
+
+export const getAppState = () => state;
+
+/** Отложенные повреждённые данные (сырой текст), если они есть. */
+export function getBrokenData(): string | null {
+  try {
+    return localStorage.getItem(BROKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Убирает отложенные повреждённые данные после того, как пользователь их сохранил или отказался. */
+export function dismissBrokenData() {
+  try {
+    localStorage.removeItem(BROKEN_KEY);
+  } catch {
+    // нечего убирать
+  }
+  if (status === 'recovered') status = 'ok';
+  notify();
+}
+
+/** Заменяет все данные на устройстве данными из копии. */
+export function replaceAppState(next: AppState) {
+  setState(next);
+}
 
 const norm = (s: string) => s.trim().toLocaleLowerCase();
 

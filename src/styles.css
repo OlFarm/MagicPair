@@ -936,6 +936,60 @@ ul {
   }
 }
 
+/* Предупреждения о хранилище и резервная копия */
+
+.notice {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 4px 0 16px;
+  line-height: 1.45;
+}
+
+.notice.warn {
+  border-color: rgba(242, 193, 78, 0.45);
+  background: rgba(242, 193, 78, 0.08);
+}
+
+.notice strong {
+  color: var(--gold);
+}
+
+.notice p {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.notice-actions,
+.backup-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.backup {
+  margin-top: 28px;
+}
+
+.backup-actions > .btn {
+  flex: 1 1 160px;
+}
+
+.backup-msg {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+}
+
+.backup-msg.ok {
+  color: var(--green);
+}
+
+.backup-msg.err {
+  color: #e5604a;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
