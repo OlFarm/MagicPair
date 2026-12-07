@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { backupFileName, parseBackup, serializeBackup } from '../backup';
-import { computeStandings } from '../engine/standings';
+import { finalStandings } from '../engine/playoff';
 import type { Tournament } from '../engine/types';
 import {
   deleteTournament,
@@ -14,7 +14,8 @@ import {
 import { downloadFile, FORMAT_LABEL, playersLabel, plural } from '../ui';
 
 function status(t: Tournament): string {
-  if (t.finished) return `Победитель: ${computeStandings(t)[0]?.name ?? '—'}`;
+  if (t.finished) return `Победитель: ${finalStandings(t)[0]?.name ?? '—'}`;
+  if (t.playoff) return 'Плей-офф';
   if (t.rounds.length === 0) return 'Рассадка';
   return `Раунд ${t.rounds.length} из ${t.totalRounds}`;
 }

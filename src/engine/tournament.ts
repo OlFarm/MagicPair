@@ -1,6 +1,6 @@
 import { chunkPods, commanderPods, draftFirstRound, swissPairs } from './pairing';
 import { computeStandings } from './standings';
-import { DEFAULT_SCORING, MIN_PLAYERS, type Format, type Result, type Round, type Scoring, type Tournament } from './types';
+import { DEFAULT_SCORING, MIN_PLAYERS, type Format, type Result, type Round, type Scoring, type Table, type Tournament } from './types';
 import { pairKey, shuffle, uid, type Rng } from './util';
 
 export interface NewTournament {
@@ -120,6 +120,7 @@ export function toggleDrop(t: Tournament, playerId: string): Tournament {
 
 /** Отменяет последний раунд целиком (например, если паринги сделали по ошибке). */
 export function undoLastRound(t: Tournament): Tournament {
+  if (t.playoff) return t; // сначала отменяется плей-офф (undoPlayoffRound)
   // Таймер отменённого раунда убираем, иначе он «оживёт», когда раунд с тем же номером начнут заново.
   const { roundTimer, ...rest } = t;
   const keep = roundTimer && roundTimer.round < t.rounds.length ? { roundTimer } : {};
@@ -127,3 +128,49 @@ export function undoLastRound(t: Tournament): Tournament {
 }
 
 export const setFinished = (t: Tournament, finished: boolean): Tournament => ({ ...t, finished });
+
+/**
+ * Поздняя регистрация: игрок входит в турнир с нулём очков и играет со следующего раунда.
+ * Если он был в дропе — просто возвращается. До старта драфта получает место за столом.
+ */
+export function addPlayer(t: Tournament, player: { id: string; name: string }): Tournament {
+  if (t.finished || t.playoff) return t;
+  const existing = t.players.find((p) => p.id === player.id);
+  if (existing) return existing.dropped ? toggleDrop(t, player.id) : t;
+  return {
+    ...t,
+    players: [...t.players, { id: player.id, name: player.name, dropped: false }],
+    seating: [...t.seating, player.id],
+  };
+}
+
+/** Можно ли менять игроков за этим столом: результат ещё не введён (стол бая — всегда). */
+const swappable = (tb: Table) => tb.playerIds.length === 1 || tb.result === null;
+
+/**
+ * Ручная правка пар: меняет местами двух игроков последнего раунда.
+ * Работает, только пока за их столами нет результата. Внутри одного стола Commander
+ * меняет порядок хода. У стола бая результат остаётся «бай» — уже для нового игрока.
+ */
+export function swapPlayers(t: Tournament, a: string, b: string): Tournament {
+  const round = t.rounds.at(-1);
+  if (!round || t.finished || t.playoff || a === b) return t;
+  const ta = round.tables.find((tb) => tb.playerIds.includes(a));
+  const tb = round.tables.find((x) => x.playerIds.includes(b));
+  if (!ta || !tb || !swappable(ta) || !swappable(tb)) return t;
+  const swap = (id: string) => (id === a ? b : id === b ? a : id);
+  const tables = round.tables.map((x) => (x === ta || x === tb ? { ...x, playerIds: x.playerIds.map(swap) } : x));
+  return { ...t, rounds: [...t.rounds.slice(0, -1), { ...round, tables }] };
+}
+
+/** Пары и столы, которые в этом раунде повторяют встречу из прошлых раундов. */
+export function repeatTables(t: Tournament, roundNumber: number): Set<number> {
+  const before = playedPairs({ ...t, rounds: t.rounds.filter((r) => r.number < roundNumber) });
+  const round = t.rounds.find((r) => r.number === roundNumber);
+  const out = new Set<number>();
+  for (const tb of round?.tables ?? [])
+    for (let i = 0; i < tb.playerIds.length; i++)
+      for (let j = i + 1; j < tb.playerIds.length; j++)
+        if (before.has(pairKey(tb.playerIds[i], tb.playerIds[j]))) out.add(tb.number);
+  return out;
+}

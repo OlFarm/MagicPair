@@ -74,8 +74,10 @@ export function computeStandings(t: Tournament): Standing[] {
         if (res.kind === 'duel') {
           const w = res.wins[i];
           const l = res.wins[1 - i];
-          a.gamePoints += 3 * w;
-          a.games += w + l;
+          const d = res.draws ?? 0;
+          // Ничейная игра даёт 1 игровое очко из 3 — как в правилах турниров MTG.
+          a.gamePoints += 3 * w + d;
+          a.games += w + l + d;
           outcome = w > l ? 'w' : w < l ? 'l' : 'd';
         } else {
           outcome = res.winnerId === null ? 'd' : res.winnerId === id ? 'w' : 'l';

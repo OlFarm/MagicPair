@@ -38,7 +38,8 @@ function isResult(x: unknown): x is Result {
   if (!isObj(x)) return false;
   if (x.kind === 'bye') return true;
   if (x.kind === 'pod') return x.winnerId === null || isStr(x.winnerId);
-  if (x.kind === 'duel') return isArr(x.wins) && x.wins.length === 2 && x.wins.every(isNum);
+  if (x.kind === 'duel')
+    return isArr(x.wins) && x.wins.length === 2 && x.wins.every(isNum) && (x.draws === undefined || isNum(x.draws));
   return false;
 }
 
@@ -68,6 +69,10 @@ function isRoundTimer(x: unknown): boolean {
   return isObj(x) && isNum(x.round) && isNum(x.durationMs) && isNumOrNull(x.endsAt) && isNum(x.remainingMs);
 }
 
+function isPlayoff(x: unknown): boolean {
+  return isObj(x) && isArr(x.seeds) && x.seeds.every(isStr) && isArr(x.rounds) && x.rounds.every(isRound);
+}
+
 function isTournament(x: unknown): x is Tournament {
   return (
     isObj(x) &&
@@ -90,7 +95,8 @@ function isTournament(x: unknown): x is Tournament {
     // Поля таймеров появились позже: в старых данных их нет, и это нормально.
     (x.draftClock === undefined || isStopwatch(x.draftClock)) &&
     (x.roundTimer === undefined || isRoundTimer(x.roundTimer)) &&
-    (x.roundMinutes === undefined || isNum(x.roundMinutes))
+    (x.roundMinutes === undefined || isNum(x.roundMinutes)) &&
+    (x.playoff === undefined || isPlayoff(x.playoff))
   );
 }
 

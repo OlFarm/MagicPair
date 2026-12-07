@@ -1,4 +1,4 @@
-import { computeStandings } from './standings';
+import { finalStandings } from './playoff';
 import type { Format, Tournament } from './types';
 
 export interface PlayerStats {
@@ -27,7 +27,7 @@ export function computePlayerStats(tournaments: Tournament[], format: Format | '
 
   for (const t of sorted) {
     if (format !== 'all' && t.format !== format) continue;
-    for (const s of computeStandings(t)) {
+    for (const s of finalStandings(t)) {
       let p = map.get(s.playerId);
       if (!p) {
         p = { playerId: s.playerId, name: s.name, tournaments: 0, titles: 0, podiums: 0, wins: 0, losses: 0, draws: 0, winRate: 0 };

@@ -7,12 +7,13 @@ export interface Player {
 }
 
 /**
- * duel — матч 1 на 1, wins[i] — выигранные игры игрока playerIds[i].
+ * duel — матч 1 на 1, wins[i] — выигранные игры игрока playerIds[i];
+ *        draws — сыгранные вничью игры (счёт 1-1-1), в старых данных поля нет.
  * pod  — стол на несколько игроков, winnerId === null означает ничью.
  * bye  — игрок без соперника, засчитывается как победа.
  */
 export type Result =
-  | { kind: 'duel'; wins: [number, number] }
+  | { kind: 'duel'; wins: [number, number]; draws?: number }
   | { kind: 'pod'; winnerId: string | null }
   | { kind: 'bye' };
 
@@ -52,6 +53,17 @@ export interface Tournament {
   roundTimer?: RoundTimer;
   /** Длительность раунда в минутах, которую выбрал организатор. */
   roundMinutes?: number;
+  /** Плей-офф после швейцарки. Появился позже: в старых данных поля нет. */
+  playoff?: Playoff;
+}
+
+/**
+ * Плей-офф на выбывание (драфт) или финальный стол (Commander).
+ * seeds — участники в порядке посева (место в швейцарке), rounds — раунды плей-оффа с 1.
+ */
+export interface Playoff {
+  seeds: string[];
+  rounds: Round[];
 }
 
 /** Секундомер: идёт, пока startedAt не null; elapsedMs — время, накопленное до последней паузы. */
