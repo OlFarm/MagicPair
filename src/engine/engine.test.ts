@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { commanderPods, draftFirstRound, podSizes, swissPairs } from './pairing';
 import { computeStandings } from './standings';
 import { computePlayerStats } from './stats';
-import { createTournament, isRoundComplete, setFinished, setResult, startNextRound } from './tournament';
+import {
+  canStartNextRound,
+  createTournament,
+  isRoundComplete,
+  setFinished,
+  setResult,
+  startNextRound,
+  toggleDrop,
+} from './tournament';
 import type { Tournament } from './types';
 import { pairKey, seededRng } from './util';
 
@@ -203,5 +211,53 @@ describe('commander', () => {
     }, 0);
     // 8 игроков из двух столов по 4: минимум — по два «знакомых» на стол, то есть 2 пары на стол.
     expect(repeats).toBe(4);
+  });
+});
+
+describe('исправления', () => {
+  it('бай уходит другому игроку, если иначе нижнему достаётся повторная встреча', () => {
+    // c — нижний, но тогда a и b сыграют второй раз. Бай получает b, пары a–c без повтора.
+    expect(swissPairs(['a', 'b', 'c'], new Set([pairKey('a', 'b')]), new Set())).toEqual([['a', 'c'], ['b']]);
+    // Второй бай не выдаётся, пока есть кандидаты без бая, даже ценой повтора.
+    expect(swissPairs(['a', 'b', 'c'], new Set([pairKey('a', 'b')]), new Set(['a', 'b']))).toEqual([['a', 'b'], ['c']]);
+  });
+
+  it('драфт на 5–9 игроков, 3 раунда: ни повторов, ни второго бая на 200 seed', () => {
+    for (let n = 5; n <= 9; n++) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const rng = seededRng(seed * 31 + n);
+        let t = createTournament({ name: 't', format: 'draft', players: names(n), totalRounds: 3 }, rng);
+        for (let r = 0; r < 3; r++) t = playRound(startNextRound(t, rng), rng);
+        const byes = t.rounds.flatMap((r) => r.tables.filter((tb) => tb.playerIds.length === 1).map((tb) => tb.playerIds[0]));
+        expect(new Set(byes).size).toBe(byes.length);
+        expect(repeatPairs(t)).toBe(0);
+      }
+    }
+  });
+
+  it('не начинает раунд, если активных игроков слишком мало', () => {
+    const rng = seededRng(9);
+    let d = createTournament({ name: 't', format: 'draft', players: names(4), totalRounds: 3 }, rng);
+    d = playRound(startNextRound(d, rng), rng);
+    for (const id of ['p1', 'p2', 'p3', 'p4']) d = toggleDrop(d, id);
+    expect(canStartNextRound(d)).toBe(false);
+    expect(startNextRound(d, rng)).toBe(d);
+
+    let c = createTournament({ name: 't', format: 'commander', players: names(4), totalRounds: 3 }, rng);
+    c = playRound(c, rng);
+    for (const id of ['p1', 'p2', 'p3']) c = toggleDrop(c, id);
+    expect(canStartNextRound(c)).toBe(false);
+    expect(startNextRound(c, rng).rounds.length).toBe(1);
+  });
+
+  it('полностью равные игроки делят место, а не сортируются по алфавиту', () => {
+    const rng = seededRng(4);
+    let t = createTournament({ name: 't', format: 'draft', players: names(4), totalRounds: 1 }, rng);
+    t = startNextRound(t, rng);
+    t = setResult(t, 1, 1, { kind: 'duel', wins: [2, 0] });
+    t = setResult(t, 1, 2, { kind: 'duel', wins: [2, 0] });
+    expect(computeStandings(t).map((s) => s.rank)).toEqual([1, 1, 3, 3]);
+    t = setResult(t, 1, 2, { kind: 'duel', wins: [2, 1] });
+    expect(computeStandings(t).map((s) => s.rank)).toEqual([1, 2, 3, 4]);
   });
 });

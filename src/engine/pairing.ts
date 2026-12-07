@@ -14,6 +14,11 @@ export function draftFirstRound(seating: string[]): string[][] {
 
 const STEP_LIMIT = 200_000;
 
+/** Быстрая отсечка: при нулевом бюджете у каждого должен остаться хоть один новый соперник. */
+function everyoneHasFreshOpponent(list: string[], played: Set<string>): boolean {
+  return list.every((a) => list.some((b) => b !== a && !played.has(pairKey(a, b))));
+}
+
 function pairUp(
   list: string[],
   played: Set<string>,
@@ -22,6 +27,7 @@ function pairUp(
 ): string[][] | null {
   if (list.length === 0) return [];
   if (++steps.n > STEP_LIMIT) return null;
+  if (budget === 0 && !everyoneHasFreshOpponent(list, played)) return null;
   const [a, ...rest] = list;
   for (let i = 0; i < rest.length; i++) {
     const cost = played.has(pairKey(a, rest[i])) ? 1 : 0;
@@ -37,35 +43,63 @@ function pairUp(
   return null;
 }
 
+/** Пары с наименьшим числом повторных встреч (не больше maxBudget). */
+function pairWithFewestRepeats(
+  list: string[],
+  played: Set<string>,
+  maxBudget: number,
+): { pairs: string[][]; repeats: number } | null {
+  for (let budget = 0; budget <= maxBudget; budget++) {
+    const pairs = pairUp(list, played, budget, { n: 0 });
+    if (pairs) return { pairs, repeats: budget };
+  }
+  return null;
+}
+
+export const countRepeats = (groups: string[][], played: Set<string>) =>
+  groups.reduce((sum, g) => {
+    let r = 0;
+    for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (played.has(pairKey(g[i], g[j]))) r++;
+    return sum + r;
+  }, 0);
+
 /**
  * Швейцарка для матчей 1 на 1.
- * ranked — игроки от лидера к последнему. Соседи по таблице играют друг с другом,
- * повторные встречи допускаются только если иначе спарить нельзя.
- * При нечётном числе бай получает нижний игрок, у которого бая ещё не было.
+ * ranked — игроки от лидера к последнему. Соседи по таблице играют друг с другом.
+ * Повторная встреча допускается, только если без неё спарить нельзя никак — в том числе
+ * при любом выборе игрока на бай.
+ * При нечётном числе бай получает нижний игрок, у которого бая ещё не было; если с ним
+ * пары складываются только с повторами, бай переходит к следующему снизу (тоже без бая).
  */
 export function swissPairs(ranked: string[], played: Set<string>, hadBye: Set<string>): string[][] {
-  const list = [...ranked];
-  let bye: string | null = null;
-  if (list.length % 2 === 1) {
-    let idx = list.length - 1;
-    for (let i = list.length - 1; i >= 0; i--) {
-      if (!hadBye.has(list[i])) {
-        idx = i;
-        break;
-      }
-    }
-    bye = list.splice(idx, 1)[0];
+  if (ranked.length % 2 === 0) {
+    const found = pairWithFewestRepeats(ranked, played, ranked.length / 2);
+    return found ? found.pairs : neighbours(ranked);
   }
 
-  let pairs: string[][] | null = null;
-  for (let budget = 0; budget <= list.length / 2 && !pairs; budget++) {
-    pairs = pairUp(list, played, budget, { n: 0 });
+  // Кандидаты на бай — снизу вверх те, у кого бая ещё не было. Второй бай — только если без бая не осталось никого.
+  const fromBottom = [...ranked].reverse();
+  const fresh = fromBottom.filter((id) => !hadBye.has(id));
+  const candidates = fresh.length ? fresh : fromBottom;
+
+  let best: { pairs: string[][]; repeats: number; bye: string } | null = null;
+  for (const bye of candidates) {
+    const rest = ranked.filter((id) => id !== bye);
+    const limit = best ? best.repeats - 1 : rest.length / 2;
+    if (limit < 0) break;
+    const found = pairWithFewestRepeats(rest, played, limit);
+    if (found && (!best || found.repeats < best.repeats)) best = { ...found, bye };
+    if (best?.repeats === 0) break;
   }
-  if (!pairs) {
-    pairs = [];
-    for (let i = 0; i < list.length; i += 2) pairs.push([list[i], list[i + 1]]);
-  }
-  return bye ? [...pairs, [bye]] : pairs;
+  if (best) return [...best.pairs, [best.bye]];
+  const bye = candidates[0];
+  return [...neighbours(ranked.filter((id) => id !== bye)), [bye]];
+}
+
+function neighbours(list: string[]): string[][] {
+  const pairs: string[][] = [];
+  for (let i = 0; i < list.length; i += 2) pairs.push([list[i], list[i + 1]]);
+  return pairs;
 }
 
 /** Размеры столов Commander: по 4, остаток добирается столами по 3. */

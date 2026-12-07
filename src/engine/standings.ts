@@ -30,6 +30,19 @@ interface Acc {
   opps: string[];
 }
 
+/** Проценты считаются равными, если отличаются меньше чем на эту величину (защита от ошибок округления). */
+const EPS = 1e-9;
+
+const cmp = (a: number, b: number) => (Math.abs(a - b) < EPS ? 0 : b - a);
+
+/** Порядок мест: очки → OMW → GW → OGW. 0 — игроки полностью равны и делят место. */
+export function compareStandings(
+  x: Pick<Standing, 'points' | 'omw' | 'gw' | 'ogw'>,
+  y: Pick<Standing, 'points' | 'omw' | 'gw' | 'ogw'>,
+): number {
+  return cmp(x.points, y.points) || cmp(x.omw, y.omw) || cmp(x.gw, y.gw) || cmp(x.ogw, y.ogw);
+}
+
 /** Нижняя граница процентов соперника при подсчёте тай-брейков. */
 const FLOOR = 0.33;
 
@@ -104,15 +117,8 @@ export function computeStandings(t: Tournament): Standing[] {
     };
   });
 
-  rows.sort(
-    (x, y) =>
-      y.points - x.points ||
-      y.omw - x.omw ||
-      y.gw - x.gw ||
-      y.ogw - x.ogw ||
-      y.wins - x.wins ||
-      x.name.localeCompare(y.name),
-  );
-  rows.forEach((r, i) => (r.rank = i + 1));
+  rows.sort((x, y) => compareStandings(x, y) || x.name.localeCompare(y.name));
+  // Полное равенство по очкам и всем тай-брейкам — общее место (1, 2, 2, 4), а не «по алфавиту».
+  rows.forEach((r, i) => (r.rank = i > 0 && compareStandings(rows[i - 1], r) === 0 ? rows[i - 1].rank : i + 1));
   return rows;
 }

@@ -1,6 +1,6 @@
 import { chunkPods, commanderPods, draftFirstRound, swissPairs } from './pairing';
 import { computeStandings } from './standings';
-import { DEFAULT_SCORING, type Format, type Result, type Round, type Scoring, type Tournament } from './types';
+import { DEFAULT_SCORING, MIN_PLAYERS, type Format, type Result, type Round, type Scoring, type Tournament } from './types';
 import { pairKey, shuffle, uid, type Rng } from './util';
 
 export interface NewTournament {
@@ -60,13 +60,20 @@ function byeSet(t: Tournament): Set<string> {
 
 export const isRoundComplete = (r: Round) => r.tables.every((tb) => tb.result !== null);
 
+export const activePlayerCount = (t: Tournament) => t.players.filter((p) => !p.dropped).length;
+
+/** Хватает ли активных игроков на раунд: драфт — от 2, Commander — от 3. */
+export const enoughPlayers = (t: Tournament) => activePlayerCount(t) >= MIN_PLAYERS[t.format];
+
 export function canStartNextRound(t: Tournament): boolean {
-  if (t.finished || t.rounds.length >= t.totalRounds) return false;
+  if (t.finished || t.rounds.length >= t.totalRounds || !enoughPlayers(t)) return false;
   const last = t.rounds[t.rounds.length - 1];
   return !last || isRoundComplete(last);
 }
 
 export function startNextRound(t: Tournament, rng: Rng = Math.random): Tournament {
+  // Без этой проверки 0 активных давали пустой раунд, а один игрок в Commander — бай на 5 очков.
+  if (!enoughPlayers(t)) return t;
   const active = new Set(t.players.filter((p) => !p.dropped).map((p) => p.id));
   const number = t.rounds.length + 1;
   let groups: string[][];

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { computeStandings, type Standing } from '../engine/standings';
 import {
+  enoughPlayers,
   reshuffleSeating,
   setFinished,
   setResult,
@@ -25,7 +26,7 @@ import {
   stopwatchElapsed,
   timerRemaining,
 } from '../engine/timer';
-import { ROUND_MINUTES_RANGE, type Player, type Result, type Table, type Tournament } from '../engine/types';
+import { MIN_PLAYERS, ROUND_MINUTES_RANGE, type Player, type Result, type Table, type Tournament } from '../engine/types';
 import { updateTournament, useAppState } from '../store';
 import {
   alarm,
@@ -87,11 +88,28 @@ export function TournamentView({ id }: { id: string }) {
     setTab('rounds');
   };
 
+  const finish = () => {
+    update((x) => setFinished(x, true));
+    setTab('standings');
+    window.scrollTo(0, 0);
+  };
+  const tooFew = !enoughPlayers(t);
+
   let cta;
   if (t.finished) {
     cta = (
       <button className="btn ghost big" type="button" onClick={() => update((x) => setFinished(x, false))}>
         Исправить результаты
+      </button>
+    );
+  } else if (tooFew && (!started || (pending === 0 && t.rounds.length < t.totalRounds))) {
+    cta = started ? (
+      <button className="btn primary big" type="button" onClick={finish}>
+        Завершить турнир
+      </button>
+    ) : (
+      <button className="btn primary big" type="button" disabled>
+        Мало игроков для раунда
       </button>
     );
   } else if (!started) {
@@ -114,15 +132,7 @@ export function TournamentView({ id }: { id: string }) {
     );
   } else {
     cta = (
-      <button
-        className="btn primary big"
-        type="button"
-        onClick={() => {
-          update((x) => setFinished(x, true));
-          setTab('standings');
-          window.scrollTo(0, 0);
-        }}
-      >
+      <button className="btn primary big" type="button" onClick={finish}>
         Завершить турнир
       </button>
     );
@@ -210,6 +220,13 @@ export function TournamentView({ id }: { id: string }) {
 
       {activeTab === 'standings' && (
         <StandingsTable t={t} standings={standings} ctx={ctx} onDrop={(pid) => update((x) => toggleDrop(x, pid))} />
+      )}
+
+      {tooFew && !t.finished && (
+        <p className="hint center">
+          Для следующего раунда нужно минимум {MIN_PLAYERS[t.format]} активных игрока — верните кого-нибудь из дропа
+          или завершите турнир.
+        </p>
       )}
 
       <div className="cta">{cta}</div>
