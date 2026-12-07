@@ -470,12 +470,12 @@ const SCREEN_HINT: Record<ScreenMode, string> = {
 };
 
 const BG_LABEL: Record<LifeBg, string> = {
-  black: 'Чёрный',
-  graphite: 'Графит',
-  felt: 'Сукно',
-  midnight: 'Полночь',
-  amethyst: 'Аметист',
-  bordo: 'Бордо',
+  forest: 'Лес',
+  plains: 'Равнина',
+  island: 'Остров',
+  swamp: 'Болото',
+  mountain: 'Гора',
+  wastes: 'Пустошь',
 };
 
 const TILES_OPTIONS: { value: LifeTiles; label: string }[] = [
@@ -484,13 +484,14 @@ const TILES_OPTIONS: { value: LifeTiles; label: string }[] = [
   { value: 'bare', label: 'Без рамок' },
 ];
 
-type Roll = { id: number; title: string; value: string };
+type Roll = { id: number; title: string; value: string; note?: string };
 
 function LifeMenu({ game, settings, onClose }: { game: LifeGame; settings: LifeSettings; onClose: () => void }) {
   const { screen } = settings;
   const canUndo = useCanUndoLife();
   const [roll, setRoll] = useState<Roll | null>(null);
-  const show = (title: string, value: string) => setRoll((r) => ({ id: (r?.id ?? 0) + 1, title, value }));
+  const show = (title: string, value: string, note?: string) =>
+    setRoll((r) => ({ id: (r?.id ?? 0) + 1, title, value, note }));
 
   const restart = (count: number, start: number) => {
     if (!confirmReset(game, 'Начать новую партию? Текущий счёт сбросится.')) return;
@@ -542,15 +543,18 @@ function LifeMenu({ game, settings, onClose }: { game: LifeGame; settings: LifeS
           <button
             type="button"
             className="btn ghost"
-            onClick={() => show('Первым ходит', game.players[rollDie(game.players.length, fairRng) - 1].name)}
+            onClick={() =>
+              show('Кубик на первый ход', game.players[rollDie(game.players.length, fairRng) - 1].name, 'Ходить или брать карту?')
+            }
           >
-            Кто первый
+            Первый ход
           </button>
         </div>
         {roll && (
           <div key={roll.id} className="dice-result" role="status">
             <span className="muted">{roll.title}</span>
             <strong>{roll.value}</strong>
+            {roll.note && <em>{roll.note}</em>}
           </div>
         )}
       </section>
@@ -618,9 +622,9 @@ function LifeMenu({ game, settings, onClose }: { game: LifeGame; settings: LifeS
           ))}
         </div>
         <p className="hint">
-          {settings.bg === 'black'
-            ? 'Чёрный фон самый экономный: на OLED-экране чёрные точки не светятся.'
-            : 'Фон тёмный и неподвижный, но батарею тратит чуть больше, чем чёрный.'}
+          {settings.bg === 'wastes'
+            ? 'Пустошь — чисто чёрный фон, самый экономный: на OLED-экране чёрные точки не светятся.'
+            : 'Фон тёмный и неподвижный. Если важна батарея, выберите Пустошь: она чисто чёрная.'}
         </p>
         <div className="field">
           <label>Плитки игроков</label>

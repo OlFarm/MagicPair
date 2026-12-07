@@ -292,7 +292,6 @@ export function TournamentView({ id }: { id: string }) {
           )}
           {t.rounds.length === 1 && <h2>Раунд 1</h2>}
 
-          {settingsOpen && isCurrent && <Settings t={t} update={update} />}
           {swissOpen && isCurrent && <RoundClock key={round.number} t={t} update={update} />}
 
           <div className="toolbar">
@@ -344,6 +343,8 @@ export function TournamentView({ id }: { id: string }) {
               ))}
             </div>
           )}
+
+          {settingsOpen && isCurrent && <Settings t={t} update={update} />}
 
           {playoff && !t.finished && (
             <p className="hint center">Идёт плей-офф: результаты швейцарки больше не меняются.</p>
@@ -471,15 +472,28 @@ function RoundClock({ t, update }: { t: Tournament; update: Update }) {
   }, [left, running]);
 
   return (
-    <section className={`card clock ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label="Время раунда">
-      <div className="clock-head">
-        <span>{over ? 'Время вышло' : `Время раунда ${t.rounds.length}`}</span>
-        {timer && !running && <span className="muted">Пауза</span>}
+    <section className={`card clock compact ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label="Время раунда">
+      <div className="clock-main">
+        <div className="grow">
+          <div className="clock-head">
+            <span>{over ? 'Время вышло' : `Время раунда ${t.rounds.length}`}</span>
+            {timer && !running && <span className="muted">Пауза</span>}
+          </div>
+          <div className="clock-digits" role="timer" aria-live="off">
+            {formatClock(left, true)}
+          </div>
+        </div>
+        {running ? (
+          <button type="button" className="btn ghost" onClick={() => update((x) => pauseRoundTimer(x, Date.now()))}>
+            Пауза
+          </button>
+        ) : (
+          <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
+            {timer ? 'Продолжить' : 'Старт'}
+          </button>
+        )}
       </div>
-      <div className="clock-digits" role="timer" aria-live="off">
-        {formatClock(left, true)}
-      </div>
-      {over && <p className="hint center">Дополнительное время: доигрывается текущий ход.</p>}
+      {over && <p className="hint">Дополнительное время: доигрывается текущий ход.</p>}
 
       {!timer ? (
         <div className="clock-actions">
@@ -492,21 +506,9 @@ function RoundClock({ t, update }: { t: Tournament; update: Update }) {
             suffix="мин"
             onChange={(v) => update((x) => setRoundMinutes(x, v))}
           />
-          <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
-            Старт
-          </button>
         </div>
       ) : (
         <div className="clock-actions">
-          {running ? (
-            <button type="button" className="btn ghost" onClick={() => update((x) => pauseRoundTimer(x, Date.now()))}>
-              Пауза
-            </button>
-          ) : (
-            <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
-              Продолжить
-            </button>
-          )}
           <button type="button" className="btn ghost small" onClick={() => update((x) => adjustRoundTimer(x, -1))}>
             −1 мин
           </button>
@@ -1261,12 +1263,26 @@ function Winner({ standings, ctx, playoff }: { standings: Standing[]; ctx: Ctx; 
         ))}
       </div>
       <span className="winner-label">{shared ? 'Делят первое место' : 'Победитель'}</span>
-      <Avatar index={ctx.color(first.playerId)} name={first.name} size={84} />
-      <h2>{first.name}</h2>
-      <p>
-        {playoff && 'Чемпион плей-оффа · в швейцарке '}
-        {first.points} очк. · {first.wins}-{first.losses}-{first.draws}
-      </p>
+      {/* Своя «карта» победителя: имя, портрет, строка типа, текст и счёт побед/поражений в углу. */}
+      <div className="wcard">
+        <h2 className="wcard-bar">{first.name}</h2>
+        <div className="wcard-art">
+          <Avatar index={ctx.color(first.playerId)} name={first.name} size={92} />
+        </div>
+        <div className="wcard-bar wcard-type">Легендарный игрок · {shared ? 'Сочемпион' : 'Чемпион'}</div>
+        <div className="wcard-text">
+          <p>
+            {playoff && 'Чемпион плей-оффа · в швейцарке '}
+            {first.points} очк. · {first.wins}-{first.losses}-{first.draws}
+          </p>
+          <p>
+            <em>Стол запомнит эту победу.</em>
+          </p>
+        </div>
+        <span className="wcard-pt" aria-label={`Побед ${first.wins}, поражений ${first.losses}`}>
+          {first.wins}/{first.losses}
+        </span>
+      </div>
       {(second || third) && (
         <div className="podium">
           {[second, third].map(

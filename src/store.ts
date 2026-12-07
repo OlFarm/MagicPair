@@ -172,8 +172,11 @@ export function undoLife() {
  */
 export type ScreenMode = 'always' | 'idle' | 'never';
 
-/** Фон стола в счётчике. Все фоны статичные и тёмные; black — чисто чёрный, самый экономный на OLED. */
-export type LifeBg = 'black' | 'graphite' | 'felt' | 'midnight' | 'amethyst' | 'bordo';
+/**
+ * Фон стола в счётчике — базовые земли в тёмных оттенках пяти цветов. Все фоны статичные;
+ * wastes («Пустошь») — чисто чёрный, самый экономный на OLED. По умолчанию — forest, зелёное сукно.
+ */
+export type LifeBg = 'forest' | 'plains' | 'island' | 'swamp' | 'mountain' | 'wastes';
 /** Вид плиток игроков: line — цветной контур, fill — заливка цветом игрока, bare — без рамок. */
 export type LifeTiles = 'line' | 'fill' | 'bare';
 
@@ -184,11 +187,11 @@ export interface LifeSettings {
 }
 
 const SCREEN_MODES: ScreenMode[] = ['always', 'idle', 'never'];
-export const LIFE_BGS: LifeBg[] = ['black', 'graphite', 'felt', 'midnight', 'amethyst', 'bordo'];
+export const LIFE_BGS: LifeBg[] = ['forest', 'plains', 'island', 'swamp', 'mountain', 'wastes'];
 export const LIFE_TILES: LifeTiles[] = ['line', 'fill', 'bare'];
 
 function loadLifeSettings(): LifeSettings {
-  const settings: LifeSettings = { screen: 'idle', bg: 'black', tiles: 'line' };
+  const settings: LifeSettings = { screen: 'idle', bg: 'forest', tiles: 'line' };
   try {
     // Старые настройки (только screen) читаются как есть: новые поля получают умолчания.
     const raw = JSON.parse(localStorage.getItem(LIFE_SETTINGS_KEY) ?? 'null');
