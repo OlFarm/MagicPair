@@ -1,5 +1,6 @@
 import { compareStandings, computeStandings, type Standing } from './standings';
 import { activePlayerCount, isRoundComplete } from './tournament';
+import { shuffle, type Rng } from './util';
 import type { Format, Playoff, Result, Round, Table, Tournament } from './types';
 
 /** Размеры плей-оффа: в драфте — сетка на выбывание, в Commander — один финальный стол. */
@@ -64,10 +65,15 @@ function makeRound(number: number, groups: string[][]): Round {
 }
 
 /** Начинает плей-офф: берёт лучших активных игроков швейцарки в порядке мест. */
-export function startPlayoff(t: Tournament, size: number): Tournament {
+export function startPlayoff(t: Tournament, size: number, rng: Rng = Math.random): Tournament {
   if (!playoffSizes(t).includes(size)) return t;
-  const seeds = computeStandings(t)
-    .filter((s) => !s.dropped)
+  // Полностью равные игроки делят место; кто из них пройдёт в топ при равенстве на границе — решает жребий,
+  // а не алфавит.
+  const seeds = shuffle(
+    computeStandings(t).filter((s) => !s.dropped),
+    rng,
+  )
+    .sort((a, b) => a.rank - b.rank)
     .slice(0, size)
     .map((s) => s.playerId);
   const groups =

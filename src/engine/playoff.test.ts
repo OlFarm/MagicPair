@@ -49,8 +49,12 @@ describe('плей-офф', () => {
     const rng = seededRng(21);
     let t = playSwiss(createTournament({ name: 't', format: 'draft', players: names(10), totalRounds: 3 }, rng), rng);
     expect(playoffSizes(t)).toEqual([2, 4, 8]);
-    const swiss = computeStandings(t).map((s) => s.playerId);
-    t = startPlayoff(t, 8);
+    const rank = new Map(computeStandings(t).map((s) => [s.playerId, s.rank]));
+    t = startPlayoff(t, 8, rng);
+    // Посев идёт по местам швейцарки (равных на границе рассудит жребий).
+    const swiss = t.playoff!.seeds;
+    const ranks = swiss.map((id) => rank.get(id)!);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(t.playoff!.rounds[0].tables.map((tb) => tb.playerIds)).toEqual(
       [
         [1, 8],
