@@ -19,7 +19,7 @@ export function resultsText(t: Tournament, standings: Standing[]): string {
   if (t.finished && standings[0]) lines.push('', `Победитель: ${standings[0].name}`);
   lines.push('');
   for (const s of standings) lines.push(`${s.rank}. ${s.name} — ${points(s.points)} (${record(s)})${s.dropped ? ', дроп' : ''}`);
-  lines.push('', 'Паринги — PodPair');
+  lines.push('', 'Паринги — MagicPair');
   return lines.join('\n');
 }
 
@@ -117,7 +117,7 @@ export function drawResults(t: Tournament, standings: Standing[]): HTMLCanvasEle
   g.textAlign = 'left';
   g.font = font(26);
   g.fillStyle = '#7d769a';
-  g.fillText('Паринги — PodPair', 60, H - 50);
+  g.fillText('Паринги — MagicPair', 60, H - 50);
   return c;
 }
 
@@ -125,7 +125,7 @@ export async function shareImage(t: Tournament, standings: Standing[]): Promise<
   const canvas = drawResults(t, standings);
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
   if (!blob) return 'failed';
-  const name = `podpair-${t.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'itogi'}.png`;
+  const name = `magicpair-${t.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'itogi'}.png`;
   const file = new File([blob], name, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
