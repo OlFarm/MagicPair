@@ -1668,4 +1668,56 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
+/* Сохранность данных */
+
+.notice.ask {
+  border-color: rgba(154, 134, 196, 0.55);
+  background: rgba(154, 134, 196, 0.1);
+}
+
+.notice.ask .hint {
+  margin-top: 10px;
+}
+
+.backup-reminder {
+  margin-top: 0;
+}
+
+.safety {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.safety .hint {
+  margin: 6px 0 0;
+}
+
+.safety-line {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.safety-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.safety.ok .safety-dot {
+  background: var(--green);
+}
+
+.safety-mode {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
 }

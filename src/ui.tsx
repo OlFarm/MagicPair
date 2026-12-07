@@ -207,3 +207,25 @@ export function durationLabel(ms: number): string {
   const m = total % 60;
   return h > 0 ? `${h} ч ${String(m).padStart(2, '0')} мин` : `${m} мин`;
 }
+
+/** iPhone/iPad (в том числе iPad, который притворяется Mac). */
+export function isIOS(): boolean {
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** Открыто как установленное приложение (с экрана «Домой»), а не во вкладке браузера. */
+export function isInstalled(): boolean {
+  return (
+    matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+/** «сегодня», «вчера», «3 дня назад». */
+export function daysAgoLabel(time: number, now = Date.now()): string {
+  const n = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (n <= 0) return 'сегодня';
+  if (n === 1) return 'вчера';
+  return `${n} ${plural(n, ['день', 'дня', 'дней'])} назад`;
+}

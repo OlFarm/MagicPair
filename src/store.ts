@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { EMPTY_STATE, parseStored, type AppState, type RosterPlayer } from './backup';
+import { backupFileName, EMPTY_STATE, parseStored, serializeBackup, type AppState, type RosterPlayer } from './backup';
 import { newLifeGame, parseLifeGame, type LifeGame } from './engine/life';
 import type { Tournament } from './engine/types';
 import { uid } from './engine/util';
@@ -201,3 +201,85 @@ export function setLifeSettings(next: LifeSettings) {
   }
   notify();
 }
+
+// ---------- Сохранность данных ----------
+// Отдельный ключ: это настройка устройства, а не турнирные данные, в копию она не попадает.
+// keep — пользователь хочет хранить историю: просим браузер не удалять данные и напоминаем о копии;
+// once — «только на один раз»: ничего не просим и не напоминаем; null — ещё не спрашивали.
+
+const SAFETY_KEY = 'podpair:safety';
+
+export type SafetyMode = 'keep' | 'once';
+/** granted — браузер обещал не удалять данные сам; denied — не обещал; unsupported — не умеет. */
+export type PersistState = 'unknown' | 'granted' | 'denied' | 'unsupported';
+
+export interface Safety {
+  mode: SafetyMode | null;
+  /** Когда последний раз сохраняли копию в файл (мс). */
+  lastBackup: number | null;
+  persist: PersistState;
+}
+
+function loadSafety(): Safety {
+  const empty: Safety = { mode: null, lastBackup: null, persist: 'unknown' };
+  try {
+    const raw = localStorage.getItem(SAFETY_KEY);
+    if (!raw) return empty;
+    const s = JSON.parse(raw) as Partial<Safety>;
+    return {
+      ...empty,
+      mode: s.mode === 'keep' || s.mode === 'once' ? s.mode : null,
+      lastBackup: typeof s.lastBackup === 'number' ? s.lastBackup : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+let safety = loadSafety();
+
+function setSafety(patch: Partial<Safety>) {
+  safety = { ...safety, ...patch };
+  try {
+    // persist не храним: его каждый раз спрашиваем у браузера заново.
+    localStorage.setItem(SAFETY_KEY, JSON.stringify({ mode: safety.mode, lastBackup: safety.lastBackup }));
+  } catch {
+    // без хранилища настройка живёт до закрытия вкладки
+  }
+  notify();
+}
+
+export const useSafety = () => useSyncExternalStore(subscribe, () => safety);
+
+/** Узнаёт у браузера, защищены ли данные; при ask=true просит защиту (Safari требует просить при каждом запуске). */
+async function refreshPersist(ask: boolean) {
+  const s = typeof navigator !== 'undefined' ? navigator.storage : undefined;
+  if (!s?.persisted) {
+    setSafety({ persist: 'unsupported' });
+    return;
+  }
+  try {
+    let ok = await s.persisted();
+    if (!ok && ask && s.persist) ok = await s.persist();
+    setSafety({ persist: ok ? 'granted' : 'denied' });
+  } catch {
+    setSafety({ persist: 'unsupported' });
+  }
+}
+
+export function setSafetyMode(mode: SafetyMode) {
+  setSafety({ mode });
+  void refreshPersist(mode === 'keep');
+}
+
+export function markBackupSaved() {
+  setSafety({ lastBackup: Date.now() });
+}
+
+/** Скачивает копию всех турниров и запоминает, когда это было. */
+export function saveBackupFile(download: (name: string, text: string) => void) {
+  download(backupFileName(), serializeBackup(state));
+  markBackupSaved();
+}
+
+void refreshPersist(safety.mode === 'keep');

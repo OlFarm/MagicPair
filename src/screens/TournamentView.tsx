@@ -56,10 +56,11 @@ import {
 } from '../engine/types';
 import { resultsText, shareImage, shareText, type ShareOutcome } from '../share';
 import { lifeHref } from '../nav';
-import { ensureRosterPlayer, updateTournament, useAppState } from '../store';
+import { ensureRosterPlayer, saveBackupFile, updateTournament, useAppState, useSafety } from '../store';
 import {
   alarm,
   Avatar,
+  downloadFile,
   durationLabel,
   FORMAT_LABEL,
   pct,
@@ -241,6 +242,7 @@ export function TournamentView({ id }: { id: string }) {
       />
 
       {t.finished && <Winner standings={final} ctx={ctx} playoff={!!champion} />}
+      {t.finished && <BackupReminder />}
 
       {tabs.length > 1 && (
         <Segmented
@@ -1203,6 +1205,39 @@ function StandingsTable({
         </section>
       )}
     </>
+  );
+}
+
+/** После турнира: одна кнопка, чтобы сохранить копию, пока браузер не стёр историю. */
+function BackupReminder() {
+  const { mode } = useSafety();
+  const [saved, setSaved] = useState(false);
+  if (mode === 'once') return null;
+  return (
+    <div className="notice backup-reminder">
+      {saved ? (
+        <p className="backup-msg ok" role="status">
+          Копия сохранена в загрузки. Храните файл в надёжном месте, например в облаке.
+        </p>
+      ) : (
+        <>
+          <strong>Сохраните копию турниров</strong>
+          <p>Файл с копией переживёт очистку браузера и пригодится при смене телефона.</p>
+          <div className="notice-actions">
+            <button
+              type="button"
+              className="btn small primary"
+              onClick={() => {
+                saveBackupFile(downloadFile);
+                setSaved(true);
+              }}
+            >
+              Сохранить копию в файл
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

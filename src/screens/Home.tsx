@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { backupFileName, parseBackup, serializeBackup } from '../backup';
+import { backupFileName, parseBackup } from '../backup';
 import { finalStandings } from '../engine/playoff';
 import type { Tournament } from '../engine/types';
 import {
@@ -8,10 +8,13 @@ import {
   getAppState,
   getBrokenData,
   replaceAppState,
+  saveBackupFile,
+  setSafetyMode,
   useAppState,
+  useSafety,
   useStorageStatus,
 } from '../store';
-import { downloadFile, FORMAT_LABEL, playersLabel, plural } from '../ui';
+import { daysAgoLabel, downloadFile, FORMAT_LABEL, isInstalled, isIOS, playersLabel, plural } from '../ui';
 
 function status(t: Tournament): string {
   if (t.finished) return `Победитель: ${finalStandings(t)[0]?.name ?? '—'}`;
@@ -73,6 +76,89 @@ function StorageNotice() {
   return null;
 }
 
+/** Вопрос при первом запуске: хранить историю или пользоваться разово. */
+function SafetyAsk() {
+  const { mode } = useSafety();
+  const storage = useStorageStatus();
+  if (mode !== null || storage === 'unavailable') return null;
+  return (
+    <div className="notice ask" role="region" aria-label="Хранение данных">
+      <strong>Хранить историю турниров на этом телефоне?</strong>
+      <p>
+        Турниры сохраняются только в браузере. Браузер может удалить их сам, например при нехватке места или (на
+        iPhone) если сайт неделю не открывали.
+      </p>
+      <div className="notice-actions">
+        <button type="button" className="btn small primary" onClick={() => setSafetyMode('keep')}>
+          Да, храните историю
+        </button>
+        <button type="button" className="btn small ghost" onClick={() => setSafetyMode('once')}>
+          Только на один раз
+        </button>
+      </div>
+      <p className="hint">
+        «Храните» — попросим браузер не удалять данные и после каждого турнира предложим сохранить копию в файл.
+      </p>
+    </div>
+  );
+}
+
+/** Индикатор: защищены ли данные и когда была последняя копия. */
+function SafetyStatus() {
+  const { mode, persist, lastBackup } = useSafety();
+  const installed = isInstalled();
+  const ios = isIOS();
+  const safe = persist === 'granted';
+
+  let installHint: string | null = null;
+  if (!installed) {
+    installHint = ios
+      ? 'Установите MagicPair: в Safari нажмите «Поделиться» → «На экран Домой» и открывайте приложение оттуда. Без этого iPhone удаляет данные сайта, который не открывали 7 дней.'
+      : 'Установите MagicPair на экран телефона (меню браузера → «Установить приложение» или «Добавить на главный экран»): установленному приложению браузер охотнее обещает не удалять данные.';
+  }
+
+  return (
+    <div className={`safety ${safe ? 'ok' : 'warn'}`}>
+      <p className="safety-line">
+        <span className="safety-dot" aria-hidden="true" />
+        {safe ? (
+          <span>Защищено: браузер обещал не удалять данные сам.</span>
+        ) : (
+          <span>
+            Не защищено: браузер может удалить данные сам.
+            {persist === 'unsupported' && ' Этот браузер не умеет защищать данные.'}
+            {persist === 'denied' && mode === 'keep' && ' Браузер пока отказал в защите.'}
+          </span>
+        )}
+      </p>
+      <p className="hint">
+        {lastBackup ? `Последняя копия в файл: ${daysAgoLabel(lastBackup)}.` : 'Копию в файл ещё не сохраняли.'}
+        {!safe && ' Копия в файле — единственное, что точно переживёт очистку браузера.'}
+      </p>
+      {!safe && installHint && <p className="hint">{installHint}</p>}
+      <div className="safety-mode">
+        <span className="muted">Режим:</span>
+        <button
+          type="button"
+          className={`btn small ghost ${mode === 'keep' ? 'on' : ''}`}
+          aria-pressed={mode === 'keep'}
+          onClick={() => setSafetyMode('keep')}
+        >
+          Храню историю
+        </button>
+        <button
+          type="button"
+          className={`btn small ghost ${mode === 'once' ? 'on' : ''}`}
+          aria-pressed={mode === 'once'}
+          onClick={() => setSafetyMode('once')}
+        >
+          Только на один раз
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Backup() {
   const { tournaments } = useAppState();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -97,10 +183,10 @@ function Backup() {
 
   return (
     <section className="backup">
-      <h2>Резервная копия</h2>
+      <h2>Сохранность данных</h2>
+      <SafetyStatus />
       <p className="hint">
-        Турниры хранятся только в этом браузере. Сохраните копию в файл, чтобы не потерять историю при очистке
-        браузера или перенести её на другой телефон.
+        Файл с копией можно загрузить обратно после очистки браузера или на другом телефоне.
       </p>
       <div className="backup-actions">
         <button
@@ -108,7 +194,7 @@ function Backup() {
           className="btn ghost"
           disabled={tournaments.length === 0}
           onClick={() => {
-            downloadFile(backupFileName(), serializeBackup(getAppState()));
+            saveBackupFile(downloadFile);
             setMessage({ ok: true, text: `Копия сохранена: ${tournamentsLabel(tournaments.length)}.` });
           }}
         >
@@ -150,6 +236,7 @@ export function Home() {
       </header>
 
       <StorageNotice />
+      <SafetyAsk />
 
       <a className="btn primary big" href="#/new">
         Новый турнир
