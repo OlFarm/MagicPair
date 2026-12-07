@@ -1633,3 +1633,32 @@ button {
   color: var(--muted);
   font-size: 1.1rem;
 }
+
+/* Дроп игрока */
+
+.drop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.drop-row.dropped .grow {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.btn.danger {
+  background: rgba(229, 96, 74, 0.16);
+  border-color: rgba(229, 96, 74, 0.5);
+  color: #ffb4a3;
+}

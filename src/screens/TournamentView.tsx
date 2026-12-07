@@ -1119,7 +1119,6 @@ function StandingsTable({
               <th>OMW</th>
               {draft && <th>GW</th>}
               {draft && <th>OGW</th>}
-              {canDrop && <th />}
             </tr>
           </thead>
           <tbody>
@@ -1141,13 +1140,6 @@ function StandingsTable({
                 <td>{pct(s.omw)}</td>
                 {draft && <td>{pct(s.gw)}</td>}
                 {draft && <td>{pct(s.ogw)}</td>}
-                {canDrop && (
-                  <td>
-                    <button type="button" className="btn text small" onClick={() => onDrop(s.playerId)}>
-                      {s.dropped ? 'Вернуть' : 'Дроп'}
-                    </button>
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>
@@ -1157,8 +1149,33 @@ function StandingsTable({
         OMW — средний процент побед соперников{draft && ', GW — процент выигранных игр, OGW — то же у соперников'}. При
         равенстве очков места делятся по этим показателям, а при полном равенстве игроки делят место.
         {t.playoff && playoffChampion(t) && ' Верх таблицы — по итогам плей-оффа.'}
-        {canDrop && ' «Дроп» убирает игрока из следующих раундов, набранные очки остаются.'}
       </p>
+      {canDrop && (
+        <section className="field">
+          <label>Дроп игрока</label>
+          <p className="hint">
+            Игрок уходит из турнира: в следующих раундах его не парят, набранные очки остаются. Передумал — «Вернуть».
+          </p>
+          <div className="drop-list">
+            {t.players.map((p) => (
+              <div key={p.id} className={`drop-row ${p.dropped ? 'dropped' : ''}`}>
+                <Avatar index={ctx.color(p.id)} name={p.name} size={28} />
+                <span className="grow ellipsis">{p.name}</span>
+                {p.dropped && <span className="muted">выбыл</span>}
+                <button
+                  type="button"
+                  className={`btn small ${p.dropped ? 'ghost' : 'danger'}`}
+                  onClick={() => {
+                    if (p.dropped || confirm(`Дропнуть ${p.name}? В следующих раундах его не будет в парах.`)) onDrop(p.id);
+                  }}
+                >
+                  {p.dropped ? 'Вернуть' : 'Дроп'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
