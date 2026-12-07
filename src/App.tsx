@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Home } from './screens/Home';
+import { Life } from './screens/Life';
 import { NewTournament } from './screens/NewTournament';
 import { Stats } from './screens/Stats';
 import { TournamentView } from './screens/TournamentView';
@@ -22,6 +23,7 @@ export function App() {
   const route = useHash();
   if (route === '/new') return <NewTournament />;
   if (route === '/stats') return <Stats />;
+  if (route === '/life') return <Life />;
   if (route.startsWith('/t/')) {
     const id = route.slice(3);
     return <TournamentView key={id} id={id} />;

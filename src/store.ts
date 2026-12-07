@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EMPTY_STATE, parseStored, type AppState, type RosterPlayer } from './backup';
+import { LIFE_PLAYERS_RANGE, newLifeGame, type LifeGame } from './engine/life';
 import type { Tournament } from './engine/types';
 import { uid } from './engine/util';
 
@@ -111,4 +112,43 @@ export function updateTournament(id: string, fn: (t: Tournament) => Tournament) 
 
 export function deleteTournament(id: string) {
   setState({ ...state, tournaments: state.tournaments.filter((t) => t.id !== id) });
+}
+
+// ---------- Счётчик жизней ----------
+// Отдельный ключ: партия за столом — не турнир, в копию и статистику она не попадает.
+// Хранится, чтобы счёт не пропал при случайной перезагрузке или блокировке телефона.
+
+const LIFE_KEY = 'podpair:life';
+
+function loadLife(): LifeGame {
+  try {
+    const raw = localStorage.getItem(LIFE_KEY);
+    if (raw) {
+      const g = JSON.parse(raw) as LifeGame;
+      const ok =
+        typeof g?.start === 'number' &&
+        Array.isArray(g.players) &&
+        g.players.length >= LIFE_PLAYERS_RANGE.min &&
+        g.players.length <= LIFE_PLAYERS_RANGE.max &&
+        g.players.every((p) => typeof p?.name === 'string' && Number.isFinite(p.life));
+      if (ok) return g;
+    }
+  } catch {
+    // нет хранилища или мусор — начинаем новую партию
+  }
+  return newLifeGame(2, 20);
+}
+
+let life = loadLife();
+
+export const useLifeGame = () => useSyncExternalStore(subscribe, () => life);
+
+export function setLifeGame(next: LifeGame | ((g: LifeGame) => LifeGame)) {
+  life = typeof next === 'function' ? next(life) : next;
+  try {
+    localStorage.setItem(LIFE_KEY, JSON.stringify(life));
+  } catch {
+    // без хранилища счёт живёт до закрытия вкладки
+  }
+  notify();
 }

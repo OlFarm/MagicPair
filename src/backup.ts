@@ -58,6 +58,16 @@ function isRound(x: unknown): x is Round {
 
 const FORMATS: Format[] = ['draft', 'commander'];
 
+const isNumOrNull = (x: unknown) => x === null || isNum(x);
+
+function isStopwatch(x: unknown): boolean {
+  return isObj(x) && isNumOrNull(x.startedAt) && isNum(x.elapsedMs);
+}
+
+function isRoundTimer(x: unknown): boolean {
+  return isObj(x) && isNum(x.round) && isNum(x.durationMs) && isNumOrNull(x.endsAt) && isNum(x.remainingMs);
+}
+
 function isTournament(x: unknown): x is Tournament {
   return (
     isObj(x) &&
@@ -76,7 +86,11 @@ function isTournament(x: unknown): x is Tournament {
     isNum(x.scoring.win) &&
     isNum(x.scoring.draw) &&
     isNum(x.scoring.loss) &&
-    typeof x.finished === 'boolean'
+    typeof x.finished === 'boolean' &&
+    // Поля таймеров появились позже: в старых данных их нет, и это нормально.
+    (x.draftClock === undefined || isStopwatch(x.draftClock)) &&
+    (x.roundTimer === undefined || isRoundTimer(x.roundTimer)) &&
+    (x.roundMinutes === undefined || isNum(x.roundMinutes))
   );
 }
 

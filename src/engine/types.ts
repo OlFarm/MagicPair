@@ -46,7 +46,34 @@ export interface Tournament {
   rounds: Round[];
   scoring: Scoring;
   finished: boolean;
+  /** Секундомер драфта: сколько длился драфт до начала первого раунда. Только для информации. */
+  draftClock?: Stopwatch;
+  /** Таймер текущего раунда. Хранится как отметки времени, поэтому переживает перезагрузку страницы. */
+  roundTimer?: RoundTimer;
+  /** Длительность раунда в минутах, которую выбрал организатор. */
+  roundMinutes?: number;
 }
+
+/** Секундомер: идёт, пока startedAt не null; elapsedMs — время, накопленное до последней паузы. */
+export interface Stopwatch {
+  startedAt: number | null;
+  elapsedMs: number;
+}
+
+/**
+ * Обратный отсчёт раунда.
+ * Идёт — endsAt задан (момент окончания); на паузе — endsAt === null, остаток в remainingMs.
+ * round — номер раунда, к которому относится таймер: в новом раунде он начинается заново.
+ */
+export interface RoundTimer {
+  round: number;
+  durationMs: number;
+  endsAt: number | null;
+  remainingMs: number;
+}
+
+export const DEFAULT_ROUND_MINUTES: Record<Format, number> = { draft: 50, commander: 75 };
+export const ROUND_MINUTES_RANGE = { min: 5, max: 180, step: 5 };
 
 export const DEFAULT_SCORING: Record<Format, Scoring> = {
   draft: { win: 3, draw: 1, loss: 0 },

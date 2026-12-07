@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Format } from './engine/types';
 
 /** Пять цветов маны: по ним раскрашиваются аватары игроков. */
@@ -77,20 +77,27 @@ export function Stepper({
   max,
   onChange,
   label,
+  step = 1,
+  suffix,
 }: {
   value: number;
   min: number;
   max: number;
   onChange: (v: number) => void;
   label: string;
+  step?: number;
+  suffix?: string;
 }) {
   return (
     <div className="stepper" aria-label={label}>
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label="Меньше">
+      <button type="button" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label="Меньше">
         −
       </button>
-      <span>{value}</span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label="Больше">
+      <span>
+        {value}
+        {suffix && <small> {suffix}</small>}
+      </span>
+      <button type="button" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label="Больше">
         +
       </button>
     </div>
@@ -107,4 +114,70 @@ export function downloadFile(name: string, text: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Текущее время, которое обновляется раз в секунду, пока active. Для табло таймеров. */
+export function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    if (!active) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+/** Не даёт экрану телефона погаснуть, пока active (если браузер это умеет). */
+export function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => (cancelled ? void l.release() : (lock = l)))
+        .catch(() => {});
+    };
+    acquire();
+    // Блокировка снимается, когда вкладку сворачивают: берём её снова при возвращении.
+    document.addEventListener('visibilitychange', acquire);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', acquire);
+      void lock?.release().catch(() => {});
+    };
+  }, [active]);
+}
+
+/** Сигнал окончания времени: короткий писк (собирается в браузере, без файлов) и вибрация. */
+export function alarm() {
+  navigator.vibrate?.([400, 150, 400, 150, 400]);
+  try {
+    const ctx = new AudioContext();
+    [0, 0.35, 0.7].forEach((at) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.25, ctx.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.3);
+    });
+    setTimeout(() => void ctx.close(), 1500);
+  } catch {
+    // звук недоступен — остаётся вибрация и красное табло
+  }
+}
+
+/** «42 мин», «1 ч 05 мин» — для итоговой длительности. */
+export function durationLabel(ms: number): string {
+  const total = Math.round(ms / 60_000);
+  if (total < 1) return 'меньше минуты';
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h} ч ${String(m).padStart(2, '0')} мин` : `${m} мин`;
 }

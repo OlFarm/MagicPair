@@ -156,6 +156,9 @@ export function Home() {
       <a className="btn ghost big" href="#/stats">
         Статистика игроков
       </a>
+      <a className="btn ghost big" href="#/life">
+        Счётчик жизней и кубик
+      </a>
 
       <h2>Турниры</h2>
       {tournaments.length === 0 && (

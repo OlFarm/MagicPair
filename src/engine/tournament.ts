@@ -113,7 +113,10 @@ export function toggleDrop(t: Tournament, playerId: string): Tournament {
 
 /** Отменяет последний раунд целиком (например, если паринги сделали по ошибке). */
 export function undoLastRound(t: Tournament): Tournament {
-  return { ...t, rounds: t.rounds.slice(0, -1), finished: false };
+  // Таймер отменённого раунда убираем, иначе он «оживёт», когда раунд с тем же номером начнут заново.
+  const { roundTimer, ...rest } = t;
+  const keep = roundTimer && roundTimer.round < t.rounds.length ? { roundTimer } : {};
+  return { ...rest, ...keep, rounds: t.rounds.slice(0, -1), finished: false };
 }
 
 export const setFinished = (t: Tournament, finished: boolean): Tournament => ({ ...t, finished });

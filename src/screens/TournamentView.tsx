@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { computeStandings, type Standing } from '../engine/standings';
 import {
   reshuffleSeating,
@@ -8,9 +8,38 @@ import {
   toggleDrop,
   undoLastRound,
 } from '../engine/tournament';
-import type { Player, Result, Table, Tournament } from '../engine/types';
+import {
+  activeRoundTimer,
+  adjustRoundTimer,
+  formatClock,
+  isStopwatchRunning,
+  isTimerRunning,
+  pauseRoundTimer,
+  resetDraftClock,
+  resetRoundTimer,
+  roundMinutes,
+  setRoundMinutes,
+  startDraftClock,
+  startRoundTimer,
+  stopDraftClock,
+  stopwatchElapsed,
+  timerRemaining,
+} from '../engine/timer';
+import { ROUND_MINUTES_RANGE, type Player, type Result, type Table, type Tournament } from '../engine/types';
 import { updateTournament, useAppState } from '../store';
-import { Avatar, FORMAT_LABEL, pct, playersLabel, Segmented, TopBar } from '../ui';
+import {
+  alarm,
+  Avatar,
+  durationLabel,
+  FORMAT_LABEL,
+  pct,
+  playersLabel,
+  Segmented,
+  Stepper,
+  TopBar,
+  useNow,
+  useWakeLock,
+} from '../ui';
 
 type Tab = 'seating' | 'rounds' | 'standings';
 
@@ -52,7 +81,8 @@ export function TournamentView({ id }: { id: string }) {
   if (t.format === 'draft') tabs.push({ value: 'seating', label: 'Рассадка' });
 
   const nextRound = () => {
-    update((x) => startNextRound(x));
+    // Раунд 1 начинается — значит, драфт закончился: останавливаем его секундомер.
+    update((x) => startNextRound(x.rounds.length === 0 ? stopDraftClock(x, Date.now()) : x));
     setRoundSel(null);
     setTab('rounds');
   };
@@ -116,6 +146,7 @@ export function TournamentView({ id }: { id: string }) {
 
       {activeTab === 'seating' && (
         <>
+          <DraftClock t={t} update={update} />
           <Seating t={t} ctx={ctx} />
           {!started && (
             <button className="btn ghost" type="button" onClick={() => update((x) => reshuffleSeating(x))}>
@@ -142,6 +173,8 @@ export function TournamentView({ id }: { id: string }) {
             </div>
           )}
           {t.rounds.length === 1 && <h2>Раунд 1</h2>}
+
+          {editable && <RoundClock key={round.number} t={t} update={update} />}
 
           <div className="tables">
             {round.tables.map((tb) => {
@@ -181,6 +214,128 @@ export function TournamentView({ id }: { id: string }) {
 
       <div className="cta">{cta}</div>
     </div>
+  );
+}
+
+type Update = (fn: (x: Tournament) => Tournament) => void;
+
+/** Секундомер драфта: засечь, сколько длился драфт. Ни на что не влияет, только для информации. */
+function DraftClock({ t, update }: { t: Tournament; update: Update }) {
+  const running = isStopwatchRunning(t.draftClock);
+  const now = useNow(running);
+  const elapsed = stopwatchElapsed(t.draftClock, now);
+
+  if (t.rounds.length > 0) {
+    return elapsed > 0 ? <p className="hint center">Драфт длился {durationLabel(elapsed)}.</p> : null;
+  }
+
+  return (
+    <section className={`card clock ${running ? 'running' : ''}`} aria-label="Время драфта">
+      <div className="clock-head">
+        <span>Время драфта</span>
+        {running && <span className="clock-dot" aria-hidden="true" />}
+      </div>
+      <div className="clock-digits" role="timer">
+        {formatClock(elapsed)}
+      </div>
+      <div className="clock-actions">
+        {running ? (
+          <button type="button" className="btn ghost" onClick={() => update((x) => stopDraftClock(x, Date.now()))}>
+            Пауза
+          </button>
+        ) : (
+          <button type="button" className="btn ghost" onClick={() => update((x) => startDraftClock(x, Date.now()))}>
+            {elapsed > 0 ? 'Продолжить' : 'Засечь время драфта'}
+          </button>
+        )}
+        {elapsed > 0 && (
+          <button
+            type="button"
+            className="btn text"
+            onClick={() => {
+              if (confirm('Сбросить время драфта?')) update(resetDraftClock);
+            }}
+          >
+            Сброс
+          </button>
+        )}
+      </div>
+      <p className="hint center">Секундомер остановится сам, когда вы начнёте раунд 1.</p>
+    </section>
+  );
+}
+
+/** Обратный отсчёт текущего раунда. Хранит отметки времени в турнире, поэтому переживает перезагрузку. */
+function RoundClock({ t, update }: { t: Tournament; update: Update }) {
+  const timer = activeRoundTimer(t);
+  const running = isTimerRunning(t);
+  const now = useNow(running);
+  useWakeLock(running);
+  const left = timerRemaining(t, now);
+  const over = !!timer && left <= 0;
+
+  // Сигнал — только в момент, когда время кончилось у нас на глазах, а не при каждом открытии экрана.
+  const prev = useRef(left);
+  useEffect(() => {
+    if (running && prev.current > 0 && left <= 0) alarm();
+    prev.current = left;
+  }, [left, running]);
+
+  return (
+    <section className={`card clock ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label="Время раунда">
+      <div className="clock-head">
+        <span>{over ? 'Время вышло' : `Время раунда ${t.rounds.length}`}</span>
+        {timer && !running && <span className="muted">Пауза</span>}
+      </div>
+      <div className="clock-digits" role="timer" aria-live="off">
+        {formatClock(left, true)}
+      </div>
+      {over && <p className="hint center">Дополнительное время: доигрывается текущий ход.</p>}
+
+      {!timer ? (
+        <div className="clock-actions">
+          <Stepper
+            label="Длительность раунда, минут"
+            value={roundMinutes(t)}
+            min={ROUND_MINUTES_RANGE.min}
+            max={ROUND_MINUTES_RANGE.max}
+            step={ROUND_MINUTES_RANGE.step}
+            suffix="мин"
+            onChange={(v) => update((x) => setRoundMinutes(x, v))}
+          />
+          <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
+            Старт
+          </button>
+        </div>
+      ) : (
+        <div className="clock-actions">
+          {running ? (
+            <button type="button" className="btn ghost" onClick={() => update((x) => pauseRoundTimer(x, Date.now()))}>
+              Пауза
+            </button>
+          ) : (
+            <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
+              Продолжить
+            </button>
+          )}
+          <button type="button" className="btn ghost small" onClick={() => update((x) => adjustRoundTimer(x, -1))}>
+            −1 мин
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => update((x) => adjustRoundTimer(x, 1))}>
+            +1 мин
+          </button>
+          <button
+            type="button"
+            className="btn text"
+            onClick={() => {
+              if (confirm('Сбросить таймер раунда?')) update(resetRoundTimer);
+            }}
+          >
+            Сброс
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
