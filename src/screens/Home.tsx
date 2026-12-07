@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { backupFileName, parseBackup } from '../backup';
 import { finalStandings } from '../engine/playoff';
 import type { Tournament } from '../engine/types';
+import { LANGS, tr } from '../i18n';
 import {
   deleteTournament,
   dismissBrokenData,
@@ -9,18 +10,20 @@ import {
   getBrokenData,
   replaceAppState,
   saveBackupFile,
+  chooseLang,
   setSafetyMode,
   useAppState,
+  useLang,
   useSafety,
   useStorageStatus,
 } from '../store';
-import { daysAgoLabel, downloadFile, FORMAT_LABEL, isInstalled, isIOS, playersLabel, plural } from '../ui';
+import { daysAgoLabel, downloadFile, FORMAT_LABEL, isInstalled, isIOS, playersLabel, plural, Segmented } from '../ui';
 
 function status(t: Tournament): string {
-  if (t.finished) return `Победитель: ${finalStandings(t)[0]?.name ?? '—'}`;
-  if (t.playoff) return 'Плей-офф';
-  if (t.rounds.length === 0) return 'Рассадка';
-  return `Раунд ${t.rounds.length} из ${t.totalRounds}`;
+  if (t.finished) return tr('Победитель: {name}', { name: finalStandings(t)[0]?.name ?? '—' });
+  if (t.playoff) return tr('Плей-офф');
+  if (t.rounds.length === 0) return tr('Рассадка');
+  return tr('Раунд {n} из {m}', { n: t.rounds.length, m: t.totalRounds });
 }
 
 const tournamentsLabel = (n: number) => `${n} ${plural(n, ['турнир', 'турнира', 'турниров'])}`;
@@ -31,10 +34,11 @@ function StorageNotice() {
   if (storage === 'unavailable') {
     return (
       <div className="notice warn" role="alert">
-        <strong>Данные не сохраняются</strong>
+        <strong>{tr('Данные не сохраняются')}</strong>
         <p>
-          Браузер не даёт сайту хранить данные (например, в приватном окне). Турниры пропадут, когда вы закроете
-          вкладку. Откройте сайт в обычном окне или сохраните копию в файл.
+          {tr(
+            'Браузер не даёт сайту хранить данные (например, в приватном окне). Турниры пропадут, когда вы закроете вкладку. Откройте сайт в обычном окне или сохраните копию в файл.',
+          )}
         </p>
       </div>
     );
@@ -43,10 +47,11 @@ function StorageNotice() {
   if (storage === 'recovered') {
     return (
       <div className="notice warn" role="alert">
-        <strong>Сохранённые турниры не прочитались</strong>
+        <strong>{tr('Сохранённые турниры не прочитались')}</strong>
         <p>
-          Данные на устройстве повреждены. Мы их не удалили: сохраните их файлом и пришлите разработчику, чтобы
-          попробовать восстановить. Если у вас есть копия, загрузите её ниже.
+          {tr(
+            'Данные на устройстве повреждены. Мы их не удалили: сохраните их файлом и пришлите разработчику, чтобы попробовать восстановить. Если у вас есть копия, загрузите её ниже.',
+          )}
         </p>
         <div className="notice-actions">
           <button
@@ -54,19 +59,19 @@ function StorageNotice() {
             className="btn small primary"
             onClick={() => {
               const raw = getBrokenData();
-              if (raw !== null) downloadFile(`magicpair-повреждённые-${backupFileName().slice("magicpair-".length)}`, raw);
+              if (raw !== null) downloadFile(`magicpair-${tr('повреждённые')}-${backupFileName().slice("magicpair-".length)}`, raw);
             }}
           >
-            Сохранить файлом
+            {tr('Сохранить файлом')}
           </button>
           <button
             type="button"
             className="btn small ghost"
             onClick={() => {
-              if (confirm('Удалить повреждённые данные с устройства? Восстановить их будет нельзя.')) dismissBrokenData();
+              if (confirm(tr('Удалить повреждённые данные с устройства? Восстановить их будет нельзя.'))) dismissBrokenData();
             }}
           >
-            Удалить
+            {tr('Удалить')}
           </button>
         </div>
       </div>
@@ -82,22 +87,23 @@ function SafetyAsk() {
   const storage = useStorageStatus();
   if (mode !== null || storage === 'unavailable') return null;
   return (
-    <div className="notice ask" role="region" aria-label="Хранение данных">
-      <strong>Хранить историю турниров на этом телефоне?</strong>
+    <div className="notice ask" role="region" aria-label={tr('Хранение данных')}>
+      <strong>{tr('Хранить историю турниров на этом телефоне?')}</strong>
       <p>
-        Турниры сохраняются только в браузере. Браузер может удалить их сам, например при нехватке места или (на
-        iPhone) если сайт неделю не открывали.
+        {tr(
+          'Турниры сохраняются только в браузере. Браузер может удалить их сам, например при нехватке места или (на iPhone) если сайт неделю не открывали.',
+        )}
       </p>
       <div className="notice-actions">
         <button type="button" className="btn small primary" onClick={() => setSafetyMode('keep')}>
-          Да, храните историю
+          {tr('Да, храните историю')}
         </button>
         <button type="button" className="btn small ghost" onClick={() => setSafetyMode('once')}>
-          Только на один раз
+          {tr('Только на один раз')}
         </button>
       </div>
       <p className="hint">
-        «Храните» — попросим браузер не удалять данные и после каждого турнира предложим сохранить копию в файл.
+        {tr('«Храните» — попросим браузер не удалять данные и после каждого турнира предложим сохранить копию в файл.')}
       </p>
     </div>
   );
@@ -113,8 +119,12 @@ function SafetyStatus() {
   let installHint: string | null = null;
   if (!installed) {
     installHint = ios
-      ? 'Установите MagicPair: в Safari нажмите «Поделиться» → «На экран Домой» и открывайте приложение оттуда. Без этого iPhone удаляет данные сайта, который не открывали 7 дней.'
-      : 'Установите MagicPair на экран телефона (меню браузера → «Установить приложение» или «Добавить на главный экран»): установленному приложению браузер охотнее обещает не удалять данные.';
+      ? tr(
+          'Установите MagicPair: в Safari нажмите «Поделиться» → «На экран Домой» и открывайте приложение оттуда. Без этого iPhone удаляет данные сайта, который не открывали 7 дней.',
+        )
+      : tr(
+          'Установите MagicPair на экран телефона (меню браузера → «Установить приложение» или «Добавить на главный экран»): установленному приложению браузер охотнее обещает не удалять данные.',
+        );
   }
 
   return (
@@ -122,29 +132,31 @@ function SafetyStatus() {
       <p className="safety-line">
         <span className="safety-dot" aria-hidden="true" />
         {safe ? (
-          <span>Защищено: браузер обещал не удалять данные сам.</span>
+          <span>{tr('Защищено: браузер обещал не удалять данные сам.')}</span>
         ) : (
           <span>
-            Не защищено: браузер может удалить данные сам.
-            {persist === 'unsupported' && ' Этот браузер не умеет защищать данные.'}
-            {persist === 'denied' && mode === 'keep' && ' Браузер пока отказал в защите.'}
+            {tr('Не защищено: браузер может удалить данные сам.')}
+            {persist === 'unsupported' && ' ' + tr('Этот браузер не умеет защищать данные.')}
+            {persist === 'denied' && mode === 'keep' && ' ' + tr('Браузер пока отказал в защите.')}
           </span>
         )}
       </p>
       <p className="hint">
-        {lastBackup ? `Последняя копия в файл: ${daysAgoLabel(lastBackup)}.` : 'Копию в файл ещё не сохраняли.'}
-        {!safe && ' Копия в файле — единственное, что точно переживёт очистку браузера.'}
+        {lastBackup
+          ? tr('Последняя копия в файл: {when}.', { when: daysAgoLabel(lastBackup) })
+          : tr('Копию в файл ещё не сохраняли.')}
+        {!safe && ' ' + tr('Копия в файле — единственное, что точно переживёт очистку браузера.')}
       </p>
       {!safe && installHint && <p className="hint">{installHint}</p>}
       <div className="safety-mode">
-        <span className="muted">Режим:</span>
+        <span className="muted">{tr('Режим:')}</span>
         <button
           type="button"
           className={`btn small ghost ${mode === 'keep' ? 'on' : ''}`}
           aria-pressed={mode === 'keep'}
           onClick={() => setSafetyMode('keep')}
         >
-          Храню историю
+          {tr('Храню историю')}
         </button>
         <button
           type="button"
@@ -152,10 +164,21 @@ function SafetyStatus() {
           aria-pressed={mode === 'once'}
           onClick={() => setSafetyMode('once')}
         >
-          Только на один раз
+          {tr('Только на один раз')}
         </button>
       </div>
     </div>
+  );
+}
+
+/** Язык интерфейса. Подписи даны на обоих языках, чтобы переключатель находился без перевода. */
+function LanguagePicker() {
+  const lang = useLang();
+  return (
+    <section className="lang-pick">
+      <h2>Язык · Language</h2>
+      <Segmented value={lang} options={LANGS} onChange={chooseLang} />
+    </section>
   );
 }
 
@@ -174,20 +197,21 @@ function Backup() {
     const incoming = parsed.state.tournaments.length;
     const question =
       current === 0
-        ? `Загрузить копию: ${tournamentsLabel(incoming)}?`
-        : `Заменить данные на устройстве (${tournamentsLabel(current)}) копией из файла (${tournamentsLabel(incoming)})? Текущие турниры пропадут.`;
+        ? tr('Загрузить копию: {n}?', { n: tournamentsLabel(incoming) })
+        : tr('Заменить данные на устройстве ({current}) копией из файла ({incoming})? Текущие турниры пропадут.', {
+            current: tournamentsLabel(current),
+            incoming: tournamentsLabel(incoming),
+          });
     if (!confirm(question)) return;
     replaceAppState(parsed.state);
-    setMessage({ ok: true, text: `Копия загружена: ${tournamentsLabel(incoming)}.` });
+    setMessage({ ok: true, text: tr('Копия загружена: {n}.', { n: tournamentsLabel(incoming) }) });
   };
 
   return (
     <section className="backup">
-      <h2>Сохранность данных</h2>
+      <h2>{tr('Сохранность данных')}</h2>
       <SafetyStatus />
-      <p className="hint">
-        Файл с копией можно загрузить обратно после очистки браузера или на другом телефоне.
-      </p>
+      <p className="hint">{tr('Файл с копией можно загрузить обратно после очистки браузера или на другом телефоне.')}</p>
       <div className="backup-actions">
         <button
           type="button"
@@ -195,13 +219,13 @@ function Backup() {
           disabled={tournaments.length === 0}
           onClick={() => {
             saveBackupFile(downloadFile);
-            setMessage({ ok: true, text: `Копия сохранена: ${tournamentsLabel(tournaments.length)}.` });
+            setMessage({ ok: true, text: tr('Копия сохранена: {n}.', { n: tournamentsLabel(tournaments.length) }) });
           }}
         >
-          Сохранить в файл
+          {tr('Сохранить в файл')}
         </button>
         <button type="button" className="btn ghost" onClick={() => fileInput.current?.click()}>
-          Загрузить из файла
+          {tr('Загрузить из файла')}
         </button>
       </div>
       <input
@@ -232,29 +256,31 @@ export function Home() {
       <header className="hero">
         <img src="./icon.svg" alt="" width={72} height={72} />
         <h1>MagicPair</h1>
-        <p>Рассадка, паринги и таблица для драфта и Commander</p>
+        <p>{tr('Рассадка, паринги и таблица для драфта и Commander')}</p>
       </header>
 
       <StorageNotice />
       <SafetyAsk />
 
       <a className="btn primary big" href="#/new">
-        Новый турнир
+        {tr('Новый турнир')}
       </a>
       <div className="home-duo">
         <a className="btn ghost" href="#/life">
-          Счётчик жизней
-          <small>и кубик</small>
+          {tr('Счётчик жизней')}
+          <small>{tr('и кубик')}</small>
         </a>
         <a className="btn ghost" href="#/stats">
-          Статистика
-          <small>игроков</small>
+          {tr('Статистика')}
+          <small>{tr('игроков')}</small>
         </a>
       </div>
 
-      <h2>Турниры</h2>
+      <h2>{tr('Турниры')}</h2>
       {tournaments.length === 0 && (
-        <p className="empty">Здесь появятся ваши турниры. Они хранятся на этом устройстве и работают без интернета.</p>
+        <p className="empty">
+          {tr('Здесь появятся ваши турниры. Они хранятся на этом устройстве и работают без интернета.')}
+        </p>
       )}
       <ul className="t-list">
         {tournaments.map((t) => (
@@ -269,9 +295,10 @@ export function Home() {
             <button
               type="button"
               className="icon-btn"
-              aria-label={`Удалить турнир ${t.name}`}
+              aria-label={tr('Удалить турнир {name}', { name: t.name })}
               onClick={() => {
-                if (confirm(`Удалить турнир «${t.name}»? Его результаты пропадут из статистики.`)) deleteTournament(t.id);
+                if (confirm(tr('Удалить турнир «{name}»? Его результаты пропадут из статистики.', { name: t.name })))
+                  deleteTournament(t.id);
               }}
             >
               ✕
@@ -281,6 +308,7 @@ export function Home() {
       </ul>
 
       <Backup />
+      <LanguagePicker />
     </div>
   );
 }

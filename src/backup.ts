@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import type { Format, Player, Result, Round, Table, Tournament } from './engine/types';
 
 /**
@@ -137,16 +138,16 @@ export function parseBackup(text: string): BackupParse {
   try {
     data = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'Файл не читается: это не копия MagicPair или он повреждён.' };
+    return { ok: false, error: tr('Файл не читается: это не копия MagicPair или он повреждён.') };
   }
   if (!isObj(data) || data.app !== BACKUP_APP) {
-    return { ok: false, error: 'Это не файл копии MagicPair.' };
+    return { ok: false, error: tr('Это не файл копии MagicPair.') };
   }
   if (!isNum(data.version) || data.version > BACKUP_VERSION) {
-    return { ok: false, error: 'Копия сделана в более новой версии приложения. Обновите приложение и попробуйте снова.' };
+    return { ok: false, error: tr('Копия сделана в более новой версии приложения. Обновите приложение и попробуйте снова.') };
   }
   const state = validateState(data);
-  if (!state) return { ok: false, error: 'Файл копии повреждён: данные турниров не читаются.' };
+  if (!state) return { ok: false, error: tr('Файл копии повреждён: данные турниров не читаются.') };
   return { ok: true, state };
 }
 

@@ -1,4 +1,5 @@
 import { uid, type Rng } from './util';
+import { tr } from '../i18n';
 
 /**
  * Счётчик жизней для партии за столом. С турниром не связан.
@@ -48,20 +49,29 @@ export const COMMANDER_LETHAL = 21;
 export const POISON_LETHAL = 10;
 export const MAX_NAME = 24;
 
+// Геттеры: подпись берётся на текущем языке в момент показа.
 export const COUNTER_LABEL: Record<Exclude<CounterKind, 'custom'>, string> = {
-  poison: 'Яд',
-  energy: 'Энергия',
-  experience: 'Опыт',
-  rad: 'Радиация',
+  get poison() {
+    return tr('Яд');
+  },
+  get energy() {
+    return tr('Энергия');
+  },
+  get experience() {
+    return tr('Опыт');
+  },
+  get rad() {
+    return tr('Радиация');
+  },
 };
 
 const STANDARD: Exclude<CounterKind, 'custom'>[] = ['poison', 'energy', 'experience', 'rad'];
 export const STANDARD_COUNTERS = STANDARD;
 
-export const counterLabel = (c: Counter) => (c.kind === 'custom' ? (c.name ?? 'Счётчик') : COUNTER_LABEL[c.kind]);
+export const counterLabel = (c: Counter) => (c.kind === 'custom' ? (c.name ?? tr('Счётчик')) : COUNTER_LABEL[c.kind]);
 
 function freshPlayer(i: number, start: number, name?: string): LifePlayer {
-  return { id: `p${i + 1}`, name: name ?? `Игрок ${i + 1}`, life: start, tax: 0, cmdDamage: {}, counters: [] };
+  return { id: `p${i + 1}`, name: name ?? tr('Игрок {n}', { n: i + 1 }), life: start, tax: 0, cmdDamage: {}, counters: [] };
 }
 
 export function newLifeGame(count: number, start: number, names: string[] = []): LifeGame {
@@ -134,7 +144,7 @@ export function addCounter(g: LifeGame, id: string, kind: CounterKind, name?: st
     if (kind !== 'custom' && p.counters.some((c) => c.kind === kind)) return p;
     const counter: Counter =
       kind === 'custom'
-        ? { id: counterId, kind, name: (name ?? '').trim().slice(0, MAX_NAME) || 'Счётчик', value: 0 }
+        ? { id: counterId, kind, name: (name ?? '').trim().slice(0, MAX_NAME) || tr('Счётчик'), value: 0 }
         : { id: kind, kind, value: 0 };
     return { ...p, counters: [...p.counters, counter] };
   });
@@ -169,13 +179,13 @@ export interface OutReason {
 }
 
 export function playerOut(g: LifeGame, p: LifePlayer): OutReason {
-  if (p.life <= 0) return { out: true, why: 'Жизнь закончилась' };
+  if (p.life <= 0) return { out: true, why: tr('Жизнь закончилась') };
   const poison = p.counters.find((c) => c.kind === 'poison');
-  if (poison && poison.value >= POISON_LETHAL) return { out: true, why: `${POISON_LETHAL} яда` };
+  if (poison && poison.value >= POISON_LETHAL) return { out: true, why: tr('{n} яда', { n: POISON_LETHAL }) };
   for (const [src, dmg] of Object.entries(p.cmdDamage)) {
     if (dmg >= COMMANDER_LETHAL) {
-      const from = g.players.find((x) => x.id === src)?.name ?? 'командира';
-      return { out: true, why: `${COMMANDER_LETHAL} урона от командира: ${from}` };
+      const from = g.players.find((x) => x.id === src)?.name ?? tr('командира');
+      return { out: true, why: tr('{n} урона от командира: {from}', { n: COMMANDER_LETHAL, from }) };
     }
   }
   return { out: false, why: null };

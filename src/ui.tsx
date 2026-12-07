@@ -1,10 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Format } from './engine/types';
+import { plural, tr } from './i18n';
+
+export { plural };
 
 /** Пять цветов маны: по ним раскрашиваются аватары игроков. */
 export const MANA = ['#f0e6c0', '#4aa3df', '#9a86c4', '#e5604a', '#45b07a'];
 
-export const FORMAT_LABEL: Record<Format, string> = { draft: 'Драфт', commander: 'Commander' };
+// Геттер: подпись берётся на текущем языке в момент показа.
+export const FORMAT_LABEL: Record<Format, string> = {
+  get draft() {
+    return tr('Драфт');
+  },
+  commander: 'Commander',
+};
 
 export function Avatar({ index, name, size = 36 }: { index: number; name: string; size?: number }) {
   return (
@@ -17,27 +26,20 @@ export function Avatar({ index, name, size = 36 }: { index: number; name: string
   );
 }
 
-export function plural(n: number, forms: [string, string, string]) {
-  const a = Math.abs(n) % 100;
-  const b = a % 10;
-  if (a > 10 && a < 20) return forms[2];
-  if (b === 1) return forms[0];
-  if (b >= 2 && b <= 4) return forms[1];
-  return forms[2];
-}
+
 
 export const playersLabel = (n: number) => `${n} ${plural(n, ['игрок', 'игрока', 'игроков'])}`;
 
 /** «Топ-8» в драфте, «Финал на 4» в Commander; 0 — без плей-оффа. */
 export const playoffLabel = (format: Format, n: number) =>
-  n === 0 ? 'Без плей-оффа' : format === 'commander' ? `Финал на ${n}` : `Топ-${n}`;
+  n === 0 ? tr('Без плей-оффа') : format === 'commander' ? tr('Финал на {n}', { n }) : tr('Топ-{n}', { n });
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function TopBar({ title, sub, back = '#/' }: { title: string; sub?: ReactNode; back?: string }) {
   return (
     <header className="topbar">
-      <a className="back" href={back} aria-label="Назад">
+      <a className="back" href={back} aria-label={tr('Назад')}>
         ←
       </a>
       <div className="topbar-text">
@@ -94,14 +96,14 @@ export function Stepper({
 }) {
   return (
     <div className="stepper" aria-label={label}>
-      <button type="button" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label="Меньше">
+      <button type="button" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label={tr('Меньше')}>
         −
       </button>
       <span>
         {value}
         {suffix && <small> {suffix}</small>}
       </span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label="Больше">
+      <button type="button" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label={tr('Больше')}>
         +
       </button>
     </div>
@@ -123,7 +125,7 @@ export function PlayoffPicker({
   return (
     <Segmented
       value={String(value)}
-      options={[0, ...options].map((n) => ({ value: String(n), label: n === 0 ? 'Нет' : playoffLabel(format, n) }))}
+      options={[0, ...options].map((n) => ({ value: String(n), label: n === 0 ? tr('Нет') : playoffLabel(format, n) }))}
       onChange={(v) => onChange(Number(v))}
     />
   );
@@ -202,10 +204,10 @@ export function alarm() {
 /** «42 мин», «1 ч 05 мин» — для итоговой длительности. */
 export function durationLabel(ms: number): string {
   const total = Math.round(ms / 60_000);
-  if (total < 1) return 'меньше минуты';
+  if (total < 1) return tr('меньше минуты');
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return h > 0 ? `${h} ч ${String(m).padStart(2, '0')} мин` : `${m} мин`;
+  return h > 0 ? tr('{h} ч {m} мин', { h, m: String(m).padStart(2, '0') }) : tr('{m} мин', { m });
 }
 
 /** iPhone/iPad (в том числе iPad, который притворяется Mac). */
@@ -225,7 +227,7 @@ export function isInstalled(): boolean {
 /** «сегодня», «вчера», «3 дня назад». */
 export function daysAgoLabel(time: number, now = Date.now()): string {
   const n = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (n <= 0) return 'сегодня';
-  if (n === 1) return 'вчера';
-  return `${n} ${plural(n, ['день', 'дня', 'дней'])} назад`;
+  if (n <= 0) return tr('сегодня');
+  if (n === 1) return tr('вчера');
+  return tr('{n} назад', { n: `${n} ${plural(n, ['день', 'дня', 'дней'])}` });
 }
