@@ -36,6 +36,7 @@ import {
   useLifeSettings,
   type ScreenMode,
 } from '../store';
+import { lifeBackHref } from '../nav';
 import { MANA, Segmented, Stepper, useWakeLock } from '../ui';
 
 /** Случайность для кубиков — криптографическая: чтобы ни у кого не было сомнений в честности броска. */
@@ -557,8 +558,8 @@ function LifeMenu({ game, screen, onClose }: { game: LifeGame; screen: ScreenMod
         )}
       </section>
 
-      <a className="btn text" href="#/">
-        ← На главную
+      <a className="btn text" href={lifeBackHref().href}>
+        {lifeBackHref().label}
       </a>
     </Sheet>
   );
