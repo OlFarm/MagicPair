@@ -269,9 +269,11 @@ ul {
   color: var(--muted);
 }
 
-.icon-btn:hover {
-  background: var(--panel-strong);
-  color: var(--text);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--panel-strong);
+    color: var(--text);
+  }
 }
 
 .cta {
@@ -384,9 +386,11 @@ ul {
   color: var(--muted);
 }
 
-.chip:hover {
-  color: var(--text);
-  border-color: var(--violet);
+@media (hover: hover) {
+  .chip:hover {
+    color: var(--text);
+    border-color: var(--violet);
+  }
 }
 
 .player-list {
@@ -504,8 +508,14 @@ ul {
   transition: border-color 0.15s;
 }
 
-.t-card:hover {
-  border-color: var(--violet);
+@media (hover: hover) {
+  .t-card:hover {
+    border-color: var(--violet);
+  }
+}
+
+.t-card:active {
+  background: var(--panel-strong);
 }
 
 .t-card.done {
@@ -942,7 +952,7 @@ ul {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px 16px;
-  margin: 4px 0 16px;
+  margin: 0;
   line-height: 1.45;
 }
 
@@ -971,6 +981,10 @@ ul {
 
 .backup {
   margin-top: 28px;
+}
+
+.backup > h2 {
+  margin: 0 0 10px;
 }
 
 .backup-actions > .btn {
@@ -1608,6 +1622,45 @@ ul {
 button {
   touch-action: manipulation;
   user-select: none;
+}
+
+/* Отклик на нажатие: палец должен видеть, что кнопка сработала. Только цвет, без движения. */
+
+.icon-btn:active,
+.chip:active,
+.back:active,
+.seg button:not(.on):active,
+.stepper button:active:not(:disabled),
+.score button:not(.on):active:not(:disabled),
+.round-pills button:not(.on):active,
+.round-btn:active,
+.pod-row:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text);
+}
+
+/* Главная: два второстепенных раздела в один ряд */
+
+.home-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.home-duo .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.home-duo small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
 }
 
 /* Панель кнопок над столами */
