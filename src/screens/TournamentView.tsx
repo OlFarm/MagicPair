@@ -1,3 +1,4 @@
+import { locale, tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
   advancePlayoff,
@@ -82,8 +83,8 @@ interface Ctx {
   color: (id: string) => number;
 }
 
-const PAST_ROUND_WARNING =
-  'Этот раунд уже закончился. Новый результат пересчитает таблицу, но пары следующих раундов останутся прежними. Изменить?';
+const PAST_ROUND_WARNING = () =>
+  tr('Этот раунд уже закончился. Новый результат пересчитает таблицу, но пары следующих раундов останутся прежними. Изменить?');
 
 export function TournamentView({ id }: { id: string }) {
   const { tournaments } = useAppState();
@@ -96,8 +97,8 @@ export function TournamentView({ id }: { id: string }) {
   if (!t) {
     return (
       <div className="page">
-        <TopBar title="Турнир не найден" />
-        <p className="empty">Возможно, он был удалён или создан на другом устройстве.</p>
+        <TopBar title={tr('Турнир не найден')} />
+        <p className="empty">{tr('Возможно, он был удалён или создан на другом устройстве.')}</p>
       </div>
     );
   }
@@ -124,10 +125,10 @@ export function TournamentView({ id }: { id: string }) {
   const activeTab = tab ?? (playoff ? 'playoff' : started ? 'rounds' : 'seating');
 
   const tabs: { value: Tab; label: string }[] = [];
-  if (started) tabs.push({ value: 'rounds', label: 'Раунды' });
-  if (playoff) tabs.push({ value: 'playoff', label: 'Плей-офф' });
-  if (started) tabs.push({ value: 'standings', label: 'Таблица' });
-  if (t.format === 'draft') tabs.push({ value: 'seating', label: 'Рассадка' });
+  if (started) tabs.push({ value: 'rounds', label: tr('Раунды') });
+  if (playoff) tabs.push({ value: 'playoff', label: tr('Плей-офф') });
+  if (started) tabs.push({ value: 'standings', label: tr('Таблица') });
+  if (t.format === 'draft') tabs.push({ value: 'seating', label: tr('Рассадка') });
 
   const nextRound = () => {
     // Раунд 1 начинается — значит, драфт закончился: останавливаем его секундомер.
@@ -150,7 +151,7 @@ export function TournamentView({ id }: { id: string }) {
   if (t.finished) {
     cta = (
       <button className="btn ghost big" type="button" onClick={() => update((x) => setFinished(x, false))}>
-        Исправить результаты
+        {tr('Исправить результаты')}
       </button>
     );
   } else if (playoff) {
@@ -159,7 +160,7 @@ export function TournamentView({ id }: { id: string }) {
     if (champion) {
       cta = (
         <button className="btn primary big" type="button" onClick={finish}>
-          Завершить турнир
+          {tr('Завершить турнир')}
         </button>
       );
     } else if (canAdvancePlayoff(t)) {
@@ -171,37 +172,37 @@ export function TournamentView({ id }: { id: string }) {
     } else {
       cta = (
         <button className="btn primary big" type="button" disabled>
-          Ждём победителей: {undecided}
+          {tr('Ждём победителей: {n}', { n: undecided })}
         </button>
       );
     }
   } else if (tooFew && (!started || (pending === 0 && t.rounds.length < t.totalRounds))) {
     cta = started ? (
       <button className="btn primary big" type="button" onClick={finish}>
-        Завершить турнир
+        {tr('Завершить турнир')}
       </button>
     ) : (
       <button className="btn primary big" type="button" disabled>
-        Мало игроков для раунда
+        {tr('Мало игроков для раунда')}
       </button>
     );
   } else if (!started) {
     cta = (
       <button className="btn primary big" type="button" onClick={nextRound}>
-        Начать раунд 1
+        {tr('Начать раунд 1')}
       </button>
     );
   } else if (pending > 0) {
     cta = (
       <button className="btn primary big" type="button" disabled>
-        Ждём результаты: {pending}
-        {missingPast.length > 0 && ` (раунд ${missingPast.join(', ')})`}
+        {tr('Ждём результаты: {n}', { n: pending })}
+        {missingPast.length > 0 && ` (${tr('раунд {list}', { list: missingPast.join(', ') })})`}
       </button>
     );
   } else if (t.rounds.length < t.totalRounds) {
     cta = (
       <button className="btn primary big" type="button" onClick={nextRound}>
-        Раунд {t.rounds.length + 1} →
+        {tr('Раунд {n}', { n: t.rounds.length + 1 })} →
       </button>
     );
   } else if (planned) {
@@ -215,13 +216,13 @@ export function TournamentView({ id }: { id: string }) {
           window.scrollTo(0, 0);
         }}
       >
-        Плей-офф: {playoffLabel(t.format, planned).toLowerCase()} →
+        {tr('Плей-офф')}: {playoffLabel(t.format, planned).toLowerCase()} →
       </button>
     );
   } else {
     cta = (
       <button className="btn primary big" type="button" onClick={finish}>
-        Завершить турнир
+        {tr('Завершить турнир')}
       </button>
     );
   }
@@ -243,7 +244,8 @@ export function TournamentView({ id }: { id: string }) {
         sub={
           <>
             <span className={`badge ${t.format}`}>{FORMAT_LABEL[t.format]}</span> {playersLabel(t.players.length)} ·{' '}
-            {t.totalRounds} р.{(playoff || t.playoffSize) && ` + ${playoffLabel(t.format, playoff ? playoff.seeds.length : t.playoffSize!).toLowerCase()}`}
+            {tr('{n} р.', { n: t.totalRounds })}
+            {(playoff || t.playoffSize) && ` + ${playoffLabel(t.format, playoff ? playoff.seeds.length : t.playoffSize!).toLowerCase()}`}
           </>
         }
       />
@@ -269,7 +271,7 @@ export function TournamentView({ id }: { id: string }) {
           {!started && (
             <>
               <button className="btn ghost" type="button" onClick={() => update((x) => reshuffleSeating(x))}>
-                Перемешать места
+                {tr('Перемешать места')}
               </button>
               <Settings t={t} update={update} />
               <AddPlayer t={t} update={update} />
@@ -292,12 +294,12 @@ export function TournamentView({ id }: { id: string }) {
                     setSwapMode(false);
                   }}
                 >
-                  Раунд {r.number}
+                  {tr('Раунд {n}', { n: r.number })}
                 </button>
               ))}
             </div>
           )}
-          {t.rounds.length === 1 && <h2>Раунд 1</h2>}
+          {t.rounds.length === 1 && <h2>{tr('Раунд {n}', { n: 1 })}</h2>}
 
           {swissOpen && isCurrent && <RoundClock key={round.number} t={t} update={update} />}
 
@@ -305,13 +307,13 @@ export function TournamentView({ id }: { id: string }) {
             <button
               type="button"
               className="btn ghost small"
-              onClick={() => setBoard({ title: `Раунд ${round.number}`, tables: round.tables })}
+              onClick={() => setBoard({ title: tr('Раунд {n}', { n: round.number }), tables: round.tables })}
             >
-              Показать пары игрокам
+              {tr('Показать пары игрокам')}
             </button>
             {swissOpen && isCurrent && (
               <a className="btn ghost small" href={lifeHref(t.id)}>
-                Счётчик жизней
+                {tr('Счётчик жизней')}
               </a>
             )}
             {canSwap && (
@@ -321,7 +323,7 @@ export function TournamentView({ id }: { id: string }) {
                 aria-pressed={swapMode}
                 onClick={() => setSwapMode(!swapMode)}
               >
-                {swapMode ? 'Готово' : 'Поменять игроков'}
+                {swapMode ? tr('Готово') : tr('Поменять игроков')}
               </button>
             )}
           </div>
@@ -343,7 +345,7 @@ export function TournamentView({ id }: { id: string }) {
                   table={tb}
                   ctx={ctx}
                   editable={swissOpen}
-                  confirmEdit={isCurrent ? undefined : PAST_ROUND_WARNING}
+                  confirmEdit={isCurrent ? undefined : PAST_ROUND_WARNING()}
                   repeat={repeats.has(tb.number)}
                   onResult={(res) => update((x) => setResult(x, round.number, tb.number, res))}
                 />
@@ -354,14 +356,14 @@ export function TournamentView({ id }: { id: string }) {
           {settingsOpen && isCurrent && <Settings t={t} update={update} />}
 
           {playoff && !t.finished && (
-            <p className="hint center">Идёт плей-офф: результаты швейцарки больше не меняются.</p>
+            <p className="hint center">{tr('Идёт плей-офф: результаты швейцарки больше не меняются.')}</p>
           )}
           {swissOpen && isCurrent && (t.format === 'draft' || round.number > 1) && (
             <button
               className="btn text"
               type="button"
               onClick={() => {
-                if (confirm(`Отменить раунд ${round.number}? Паринги и результаты этого раунда будут удалены.`)) {
+                if (confirm(tr('Отменить раунд {n}? Паринги и результаты этого раунда будут удалены.', { n: round.number }))) {
                   update(undoLastRound);
                   setRoundSel(null);
                   setSwapMode(false);
@@ -369,7 +371,7 @@ export function TournamentView({ id }: { id: string }) {
                 }
               }}
             >
-              Отменить раунд {round.number}
+              {tr('Отменить раунд {n}', { n: round.number })}
             </button>
           )}
         </>
@@ -402,8 +404,10 @@ export function TournamentView({ id }: { id: string }) {
 
       {tooFew && !t.finished && !playoff && (
         <p className="hint center">
-          Для следующего раунда нужно минимум {MIN_PLAYERS[t.format]} активных игрока — верните кого-нибудь из дропа
-          или завершите турнир.
+          {tr(
+            'Для следующего раунда нужно минимум {n} активных игрока — верните кого-нибудь из дропа или завершите турнир.',
+            { n: MIN_PLAYERS[t.format] },
+          )}
         </p>
       )}
 
@@ -423,13 +427,13 @@ function DraftClock({ t, update }: { t: Tournament; update: Update }) {
   const elapsed = stopwatchElapsed(t.draftClock, now);
 
   if (t.rounds.length > 0) {
-    return elapsed > 0 ? <p className="hint center">Драфт длился {durationLabel(elapsed)}.</p> : null;
+    return elapsed > 0 ? <p className="hint center">{tr('Драфт длился {d}.', { d: durationLabel(elapsed) })}</p> : null;
   }
 
   return (
-    <section className={`card clock ${running ? 'running' : ''}`} aria-label="Время драфта">
+    <section className={`card clock ${running ? 'running' : ''}`} aria-label={tr('Время драфта')}>
       <div className="clock-head">
-        <span>Время драфта</span>
+        <span>{tr('Время драфта')}</span>
         {running && <span className="clock-dot" aria-hidden="true" />}
       </div>
       <div className="clock-digits" role="timer">
@@ -438,11 +442,11 @@ function DraftClock({ t, update }: { t: Tournament; update: Update }) {
       <div className="clock-actions">
         {running ? (
           <button type="button" className="btn ghost" onClick={() => update((x) => stopDraftClock(x, Date.now()))}>
-            Пауза
+            {tr('Пауза')}
           </button>
         ) : (
           <button type="button" className="btn ghost" onClick={() => update((x) => startDraftClock(x, Date.now()))}>
-            {elapsed > 0 ? 'Продолжить' : 'Засечь время драфта'}
+            {elapsed > 0 ? tr('Продолжить') : tr('Засечь время драфта')}
           </button>
         )}
         {elapsed > 0 && (
@@ -450,14 +454,14 @@ function DraftClock({ t, update }: { t: Tournament; update: Update }) {
             type="button"
             className="btn text"
             onClick={() => {
-              if (confirm('Сбросить время драфта?')) update(resetDraftClock);
+              if (confirm(tr('Сбросить время драфта?'))) update(resetDraftClock);
             }}
           >
-            Сброс
+            {tr('Сброс')}
           </button>
         )}
       </div>
-      <p className="hint center">Секундомер остановится сам, когда вы начнёте раунд 1.</p>
+      <p className="hint center">{tr('Секундомер остановится сам, когда вы начнёте раунд 1.')}</p>
     </section>
   );
 }
@@ -472,12 +476,12 @@ function RoundClock({ t, update }: { t: Tournament; update: Update }) {
   const over = !!timer && left <= 0;
 
   return (
-    <section className={`card clock compact ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label="Время раунда">
+    <section className={`card clock compact ${running ? 'running' : ''} ${over ? 'over' : ''}`} aria-label={tr('Время раунда')}>
       <div className="clock-main">
         <div className="grow">
           <div className="clock-head">
-            <span>{over ? 'Время вышло' : `Время раунда ${t.rounds.length}`}</span>
-            {timer && !running && <span className="muted">Пауза</span>}
+            <span>{over ? tr('Время вышло') : tr('Время раунда {n}', { n: t.rounds.length })}</span>
+            {timer && !running && <span className="muted">{tr('Пауза')}</span>}
           </div>
           <div className="clock-digits" role="timer" aria-live="off">
             {formatClock(left, true)}
@@ -485,44 +489,44 @@ function RoundClock({ t, update }: { t: Tournament; update: Update }) {
         </div>
         {running ? (
           <button type="button" className="btn ghost" onClick={() => update((x) => pauseRoundTimer(x, Date.now()))}>
-            Пауза
+            {tr('Пауза')}
           </button>
         ) : (
           <button type="button" className="btn primary" onClick={() => update((x) => startRoundTimer(x, Date.now()))}>
-            {timer ? 'Продолжить' : 'Старт'}
+            {timer ? tr('Продолжить') : tr('Старт')}
           </button>
         )}
       </div>
-      {over && <p className="hint">Дополнительное время: доигрывается текущий ход.</p>}
+      {over && <p className="hint">{tr('Дополнительное время: доигрывается текущий ход.')}</p>}
 
       {!timer ? (
         <div className="clock-actions">
           <Stepper
-            label="Длительность раунда, минут"
+            label={tr('Длительность раунда, минут')}
             value={roundMinutes(t)}
             min={ROUND_MINUTES_RANGE.min}
             max={ROUND_MINUTES_RANGE.max}
             step={ROUND_MINUTES_RANGE.step}
-            suffix="мин"
+            suffix={tr('мин')}
             onChange={(v) => update((x) => setRoundMinutes(x, v))}
           />
         </div>
       ) : (
         <div className="clock-actions">
           <button type="button" className="btn ghost small" onClick={() => update((x) => adjustRoundTimer(x, -1))}>
-            −1 мин
+            {tr('−1 мин')}
           </button>
           <button type="button" className="btn ghost small" onClick={() => update((x) => adjustRoundTimer(x, 1))}>
-            +1 мин
+            {tr('+1 мин')}
           </button>
           <button
             type="button"
             className="btn text"
             onClick={() => {
-              if (confirm('Сбросить таймер раунда?')) update(resetRoundTimer);
+              if (confirm(tr('Сбросить таймер раунда?'))) update(resetRoundTimer);
             }}
           >
-            Сброс
+            {tr('Сброс')}
           </button>
         </div>
       )}
@@ -541,7 +545,7 @@ function Seating({ t, ctx }: { t: Tournament; ctx: Ctx }) {
     <>
       <div className="ring">
         <div className="ring-table">
-          <span>Драфт-стол</span>
+          <span>{tr('Драфт-стол')}</span>
           <small>{playersLabel(n)}</small>
         </div>
         {t.seating.map((pid, i) => {
@@ -566,9 +570,10 @@ function Seating({ t, ctx }: { t: Tournament; ctx: Ctx }) {
         })}
       </div>
       <p className="hint center">
-        Места идут по часовой стрелке. В раунде 1 каждый играет с сидящим напротив — нажмите на игрока, чтобы увидеть
-        его соперника.
-        {n % 2 === 1 && ' Игрок на последнем месте в первом раунде отдыхает (бай).'}
+        {tr(
+          'Места идут по часовой стрелке. В раунде 1 каждый играет с сидящим напротив — нажмите на игрока, чтобы увидеть его соперника.',
+        )}
+        {n % 2 === 1 && ' ' + tr('Игрок на последнем месте в первом раунде отдыхает (бай).')}
       </p>
     </>
   );
@@ -624,18 +629,18 @@ function TableHead({
     <div className="table-head">
       <span>
         {title}
-        {repeat && <span className="tag warn">Повторная встреча</span>}
+        {repeat && <span className="tag warn">{tr('Повторная встреча')}</span>}
       </span>
       <span className="table-status">
         <span className="muted">{status}</span>
         {lock.canUnlock && (
           <button type="button" className="link-btn" onClick={lock.unlock}>
-            Изменить
+            {tr('Изменить')}
           </button>
         )}
         {lock.canLock && (
           <button type="button" className="link-btn" onClick={lock.lock}>
-            Готово
+            {tr('Готово')}
           </button>
         )}
       </span>
@@ -672,13 +677,13 @@ function DuelTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, o
   };
 
   const tie = done && score[0] === score[1];
-  let status = 'Введите счёт';
-  if (done && requireWinner && tie) status = 'Нужен победитель';
-  else if (done) status = `${score[0]}–${score[1]}${drawn ? `–${drawn}` : ''}${tie ? ', ничья' : ''}`;
+  let status = tr('Введите счёт');
+  if (done && requireWinner && tie) status = tr('Нужен победитель');
+  else if (done) status = `${score[0]}–${score[1]}${drawn ? `–${drawn}` : ''}${tie ? tr(', ничья') : ''}`;
 
   return (
     <div className={`card table-card ${done && !(requireWinner && tie) ? 'done' : ''}`}>
-      <TableHead title={`Стол ${table.number}`} status={status} repeat={repeat} lock={lock} />
+      <TableHead title={tr('Стол {n}', { n: table.number })} status={status} repeat={repeat} lock={lock} />
       {table.playerIds.map((pid, side) => {
         const p = ctx.player(pid);
         const won = done && score[side]! > score[1 - side]!;
@@ -686,7 +691,7 @@ function DuelTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, o
           <div className={`duel-row ${won ? 'won' : ''}`} key={pid}>
             <Avatar index={ctx.color(pid)} name={p.name} />
             <span className="grow ellipsis">{p.name}</span>
-            <div className="score" role="group" aria-label={`Выигранные игры: ${p.name}`}>
+            <div className="score" role="group" aria-label={tr('Выигранные игры: {name}', { name: p.name })}>
               {[0, 1, 2].map((v) => (
                 <button
                   key={v}
@@ -709,7 +714,8 @@ function DuelTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, o
           aria-pressed={drawn > 0}
           onClick={() => emit(latest.current.score, latest.current.drawn ? 0 : 1)}
         >
-          Была ничейная игра{drawn ? ' ✓' : ''}
+          {tr('Была ничейная игра')}
+          {drawn ? ' ✓' : ''}
         </button>
       )}
     </div>
@@ -730,8 +736,8 @@ function PodTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, on
   return (
     <div className={`card table-card ${res ? 'done' : ''}`}>
       <TableHead
-        title={`Стол ${table.number}`}
-        status={res ? (draw ? 'Ничья' : 'Сыграно') : 'Выберите победителя'}
+        title={tr('Стол {n}', { n: table.number })}
+        status={res ? (draw ? tr('Ничья') : tr('Сыграно')) : tr('Выберите победителя')}
         repeat={repeat}
         lock={lock}
       />
@@ -746,12 +752,12 @@ function PodTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, on
             aria-pressed={winner === pid}
             onClick={() => set(winner === pid ? null : { kind: 'pod', winnerId: pid })}
           >
-            <span className="turn" title="Порядок хода">
+            <span className="turn" title={tr('Порядок хода')}>
               {i + 1}
             </span>
             <Avatar index={ctx.color(pid)} name={p.name} />
             <span className="grow ellipsis">{p.name}</span>
-            {winner === pid && <span className="crown">Победа</span>}
+            {winner === pid && <span className="crown">{tr('Победа')}</span>}
           </button>
         );
       })}
@@ -763,7 +769,7 @@ function PodTable({ table, ctx, editable, confirmEdit, repeat, requireWinner, on
           aria-pressed={draw}
           onClick={() => set(draw ? null : { kind: 'pod', winnerId: null })}
         >
-          Ничья
+          {tr('Ничья')}
         </button>
       )}
     </div>
@@ -775,8 +781,8 @@ function ByeTable({ table, ctx }: { table: Table; ctx: Ctx }) {
   return (
     <div className="card table-card done">
       <div className="table-head">
-        <span>Бай</span>
-        <span className="muted">Победа без игры</span>
+        <span>{tr('Бай')}</span>
+        <span className="muted">{tr('Победа без игры')}</span>
       </div>
       <div className="duel-row">
         <Avatar index={ctx.color(p.id)} name={p.name} />
@@ -813,8 +819,9 @@ function SwapRound({
   return (
     <>
       <p className="notice">
-        Нажмите на двух игроков, чтобы поменять их местами.
-        {commander && ' Внутри одного стола так меняется порядок хода.'} Столы с введённым результатом не меняются.
+        {tr('Нажмите на двух игроков, чтобы поменять их местами.')}
+        {commander && ' ' + tr('Внутри одного стола так меняется порядок хода.')}{' '}
+        {tr('Столы с введённым результатом не меняются.')}
       </p>
       <div className="tables">
         {round.tables.map((tb) => {
@@ -824,10 +831,10 @@ function SwapRound({
             <div key={tb.number} className={`card table-card ${fixed ? 'fixed' : ''}`}>
               <div className="table-head">
                 <span>
-                  {bye ? 'Бай' : `Стол ${tb.number}`}
-                  {repeats.has(tb.number) && <span className="tag warn">Повторная встреча</span>}
+                  {bye ? tr('Бай') : tr('Стол {n}', { n: tb.number })}
+                  {repeats.has(tb.number) && <span className="tag warn">{tr('Повторная встреча')}</span>}
                 </span>
-                {fixed && <span className="muted">Результат введён</span>}
+                {fixed && <span className="muted">{tr('Результат введён')}</span>}
               </div>
               {tb.playerIds.map((pid, i) => {
                 const p = ctx.player(pid);
@@ -844,7 +851,7 @@ function SwapRound({
                     {commander && !bye && <span className="turn">{i + 1}</span>}
                     <Avatar index={ctx.color(pid)} name={p.name} />
                     <span className="grow ellipsis">{p.name}</span>
-                    {sel === pid && <span className="crown">Выбран</span>}
+                    {sel === pid && <span className="crown">{tr('Выбран')}</span>}
                   </button>
                 );
               })}
@@ -886,25 +893,25 @@ function PairingsBoard({
     .flatMap((tb) =>
       tb.playerIds.map((pid, i) => {
         const others = tb.playerIds.filter((o) => o !== pid).map((o) => ctx.player(o).name);
-        let detail = `против ${others[0]}`;
-        if (tb.playerIds.length === 1) detail = 'победа без игры';
-        else if (tb.playerIds.length > 2) detail = `ходит ${i + 1}-м · ${others.join(', ')}`;
+        let detail = tr('против {name}', { name: others[0] });
+        if (tb.playerIds.length === 1) detail = tr('победа без игры');
+        else if (tb.playerIds.length > 2) detail = `${tr('ходит {n}-м', { n: i + 1 })} · ${others.join(', ')}`;
         return {
           pid,
           name: ctx.player(pid).name,
-          where: tb.playerIds.length === 1 ? 'Бай' : `Стол ${tb.number}`,
+          where: tb.playerIds.length === 1 ? tr('Бай') : tr('Стол {n}', { n: tb.number }),
           detail,
         };
       }),
     )
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    .sort((a, b) => a.name.localeCompare(b.name, locale()));
 
   return (
-    <div className="board" role="dialog" aria-modal="true" aria-label={`Пары: ${title}`}>
+    <div className="board" role="dialog" aria-modal="true" aria-label={tr('Пары: {title}', { title })}>
       <div className="board-head">
         <h2>{title}</h2>
         <button type="button" className="btn ghost" onClick={onClose}>
-          Закрыть
+          {tr('Закрыть')}
         </button>
       </div>
       <ol className="board-list">
@@ -929,11 +936,11 @@ function Settings({ t, update }: { t: Tournament; update: Update }) {
     <section className="card settings">
       <div className="field row">
         <div className="grow">
-          <label>Раундов</label>
-          <p className="hint">Можно менять, пока не введён ни один результат.</p>
+          <label>{tr('Раундов')}</label>
+          <p className="hint">{tr('Можно менять, пока не введён ни один результат.')}</p>
         </div>
         <Stepper
-          label="Раундов"
+          label={tr('Раундов')}
           value={t.totalRounds}
           min={Math.max(1, t.rounds.length)}
           max={12}
@@ -941,7 +948,7 @@ function Settings({ t, update }: { t: Tournament; update: Update }) {
         />
       </div>
       <div className="field">
-        <label>Плей-офф</label>
+        <label>{tr('Плей-офф')}</label>
         <PlayoffPicker
           format={t.format}
           options={options}
@@ -983,7 +990,7 @@ function PlayoffView({
               <h2 className="grow">{title}</h2>
               {current && !t.finished && (
                 <button type="button" className="btn ghost small" onClick={() => onShow(title, r.tables)}>
-                  Показать пары
+                  {tr('Показать пары')}
                 </button>
               )}
             </div>
@@ -1003,7 +1010,9 @@ function PlayoffView({
           </section>
         );
       })}
-      <p className="hint">В скобках — место после швейцарки. Ничья в плей-оффе не засчитывается: нужен победитель.</p>
+      <p className="hint">
+        {tr('В скобках — место после швейцарки. Ничья в плей-оффе не засчитывается: нужен победитель.')}
+      </p>
       {!t.finished && (
         <button
           className="btn text"
@@ -1011,15 +1020,17 @@ function PlayoffView({
           onClick={() => {
             const only = playoff.rounds.length === 1;
             const msg = only
-              ? 'Отменить плей-офф? Его результаты будут удалены, а швейцарку снова можно будет править.'
-              : `Отменить стадию «${stageLabel(playoff.rounds.at(-1)!.tables.length, t.format)}»? Её результаты будут удалены.`;
+              ? tr('Отменить плей-офф? Его результаты будут удалены, а швейцарку снова можно будет править.')
+              : tr('Отменить стадию «{stage}»? Её результаты будут удалены.', {
+                  stage: stageLabel(playoff.rounds.at(-1)!.tables.length, t.format),
+                });
             if (confirm(msg)) {
               update(undoPlayoffRound);
               onUndone();
             }
           }}
         >
-          {playoff.rounds.length === 1 ? 'Отменить плей-офф' : 'Отменить последнюю стадию'}
+          {playoff.rounds.length === 1 ? tr('Отменить плей-офф') : tr('Отменить последнюю стадию')}
         </button>
       )}
     </>
@@ -1041,21 +1052,21 @@ function AddPlayer({ t, update }: { t: Tournament; update: Update }) {
     if (!clean) return;
     const known = roster.find((p) => p.name.trim().toLocaleLowerCase() === clean.toLocaleLowerCase());
     if (known && active.has(known.id)) {
-      setNote(`${known.name} уже играет в этом турнире.`);
+      setNote(tr('{name} уже играет в этом турнире.', { name: known.name }));
       return;
     }
     const p = ensureRosterPlayer(clean);
     const back = t.players.some((x) => x.id === p.id);
     update((x) => addPlayer(x, p));
     setName('');
-    if (back) setNote(`${p.name} снова в турнире.`);
-    else if (started) setNote(`${p.name} в турнире и сыграет со следующего раунда.`);
-    else setNote(`${p.name} получает место за столом.`);
+    if (back) setNote(tr('{name} снова в турнире.', { name: p.name }));
+    else if (started) setNote(tr('{name} в турнире и сыграет со следующего раунда.', { name: p.name }));
+    else setNote(tr('{name} получает место за столом.', { name: p.name }));
   };
 
   return (
     <section className="field">
-      <label htmlFor="late-name">{started ? 'Опоздавший игрок' : 'Добавить игрока'}</label>
+      <label htmlFor="late-name">{started ? tr('Опоздавший игрок') : tr('Добавить игрока')}</label>
       <form className="add-row" onSubmit={submit}>
         <input
           id="late-name"
@@ -1063,7 +1074,7 @@ function AddPlayer({ t, update }: { t: Tournament; update: Update }) {
           value={name}
           maxLength={24}
           list="late-roster"
-          placeholder="Имя игрока"
+          placeholder={tr('Имя игрока')}
           autoComplete="off"
           onChange={(e) => {
             setName(e.target.value);
@@ -1076,11 +1087,11 @@ function AddPlayer({ t, update }: { t: Tournament; update: Update }) {
           ))}
         </datalist>
         <button type="submit" className="btn ghost" disabled={!name.trim()}>
-          Добавить
+          {tr('Добавить')}
         </button>
       </form>
       <p className="hint" role="status">
-        {note || (started ? 'Войдёт со следующего раунда с нулём очков.' : '')}
+        {note || (started ? tr('Войдёт со следующего раунда с нулём очков.') : '')}
       </p>
     </section>
   );
@@ -1091,27 +1102,27 @@ function SharePanel({ t, standings }: { t: Tournament; standings: Standing[] }) 
   const say: Record<ShareOutcome, string> = {
     shared: '',
     cancelled: '',
-    copied: 'Итоги скопированы — вставьте их в чат.',
-    saved: 'Картинка сохранена на устройство.',
-    failed: 'Не получилось. Попробуйте ещё раз.',
+    copied: tr('Итоги скопированы — вставьте их в чат.'),
+    saved: tr('Картинка сохранена на устройство.'),
+    failed: tr('Не получилось. Попробуйте ещё раз.'),
   };
   return (
     <section className="field">
-      <label>Поделиться итогами</label>
+      <label>{tr('Поделиться итогами')}</label>
       <div className="toolbar">
         <button
           type="button"
           className="btn ghost small grow"
           onClick={async () => setMsg(say[await shareText(t.name, resultsText(t, standings))])}
         >
-          Текстом
+          {tr('Текстом')}
         </button>
         <button
           type="button"
           className="btn ghost small grow"
           onClick={async () => setMsg(say[await shareImage(t, standings)])}
         >
-          Картинкой
+          {tr('Картинкой')}
         </button>
       </div>
       {msg && (
@@ -1143,9 +1154,9 @@ function StandingsTable({
           <thead>
             <tr>
               <th>#</th>
-              <th className="left">Игрок</th>
-              <th>Очки</th>
-              <th title="Победы, поражения, ничьи">В-П-Н</th>
+              <th className="left">{tr('Игрок')}</th>
+              <th>{tr('Очки')}</th>
+              <th title={tr('Победы, поражения, ничьи')}>{tr('В-П-Н')}</th>
               <th>OMW</th>
               {draft && <th>GW</th>}
               {draft && <th>OGW</th>}
@@ -1176,30 +1187,31 @@ function StandingsTable({
         </table>
       </div>
       <p className="hint">
-        OMW — средний процент побед соперников{draft && ', GW — процент выигранных игр, OGW — то же у соперников'}. При
-        равенстве очков места делятся по этим показателям, а при полном равенстве игроки делят место.
-        {t.playoff && playoffChampion(t) && ' Верх таблицы — по итогам плей-оффа.'}
+        {tr('OMW — средний процент побед соперников')}
+        {draft && tr(', GW — процент выигранных игр, OGW — то же у соперников')}.{' '}
+        {tr('При равенстве очков места делятся по этим показателям, а при полном равенстве игроки делят место.')}
+        {t.playoff && playoffChampion(t) && ' ' + tr('Верх таблицы — по итогам плей-оффа.')}
       </p>
       {canDrop && (
         <section className="field">
-          <label>Дроп игрока</label>
+          <label>{tr('Дроп игрока')}</label>
           <p className="hint">
-            Игрок уходит из турнира: в следующих раундах его не парят, набранные очки остаются. Передумал — «Вернуть».
+            {tr('Игрок уходит из турнира: в следующих раундах его не парят, набранные очки остаются. Передумал — «Вернуть».')}
           </p>
           <div className="drop-list">
             {t.players.map((p) => (
               <div key={p.id} className={`drop-row ${p.dropped ? 'dropped' : ''}`}>
                 <Avatar index={ctx.color(p.id)} name={p.name} size={28} />
                 <span className="grow ellipsis">{p.name}</span>
-                {p.dropped && <span className="muted">выбыл</span>}
+                {p.dropped && <span className="muted">{tr('выбыл')}</span>}
                 <button
                   type="button"
                   className={`btn small ${p.dropped ? 'ghost' : 'danger'}`}
                   onClick={() => {
-                    if (p.dropped || confirm(`Дропнуть ${p.name}? В следующих раундах его не будет в парах.`)) onDrop(p.id);
+                    if (p.dropped || confirm(tr('Дропнуть {name}? В следующих раундах его не будет в парах.', { name: p.name }))) onDrop(p.id);
                   }}
                 >
-                  {p.dropped ? 'Вернуть' : 'Дроп'}
+                  {p.dropped ? tr('Вернуть') : tr('Дроп')}
                 </button>
               </div>
             ))}
@@ -1219,12 +1231,12 @@ function BackupReminder() {
     <div className="notice backup-reminder">
       {saved ? (
         <p className="backup-msg ok" role="status">
-          Копия сохранена в загрузки. Храните файл в надёжном месте, например в облаке.
+          {tr('Копия сохранена в загрузки. Храните файл в надёжном месте, например в облаке.')}
         </p>
       ) : (
         <>
-          <strong>Сохраните копию турниров</strong>
-          <p>Файл с копией переживёт очистку браузера и пригодится при смене телефона.</p>
+          <strong>{tr('Сохраните копию турниров')}</strong>
+          <p>{tr('Файл с копией переживёт очистку браузера и пригодится при смене телефона.')}</p>
           <div className="notice-actions">
             <button
               type="button"
@@ -1234,7 +1246,7 @@ function BackupReminder() {
                 setSaved(true);
               }}
             >
-              Сохранить копию в файл
+              {tr('Сохранить копию в файл')}
             </button>
           </div>
         </>
@@ -1262,24 +1274,24 @@ function Winner({ standings, ctx, playoff }: { standings: Standing[]; ctx: Ctx; 
           />
         ))}
       </div>
-      <span className="winner-label">{shared ? 'Делят первое место' : 'Победитель'}</span>
+      <span className="winner-label">{shared ? tr('Делят первое место') : tr('Победитель')}</span>
       {/* Своя «карта» победителя: имя, портрет, строка типа, текст и счёт побед/поражений в углу. */}
       <div className="wcard">
         <h2 className="wcard-bar">{first.name}</h2>
         <div className="wcard-art">
           <Avatar index={ctx.color(first.playerId)} name={first.name} size={92} />
         </div>
-        <div className="wcard-bar wcard-type">Легендарный игрок · {shared ? 'Сочемпион' : 'Чемпион'}</div>
+        <div className="wcard-bar wcard-type">{tr('Легендарный игрок')} · {shared ? tr('Сочемпион') : tr('Чемпион')}</div>
         <div className="wcard-text">
           <p>
-            {playoff && 'Чемпион плей-оффа · в швейцарке '}
-            {first.points} очк. · {first.wins}-{first.losses}-{first.draws}
+            {playoff && tr('Чемпион плей-оффа · в швейцарке') + ' '}
+            {tr('{n} очк.', { n: first.points })} · {first.wins}-{first.losses}-{first.draws}
           </p>
           <p>
-            <em>Стол запомнит эту победу.</em>
+            <em>{tr('Стол запомнит эту победу.')}</em>
           </p>
         </div>
-        <span className="wcard-pt" aria-label={`Побед ${first.wins}, поражений ${first.losses}`}>
+        <span className="wcard-pt" aria-label={tr('Побед {w}, поражений {l}', { w: first.wins, l: first.losses })}>
           {first.wins}/{first.losses}
         </span>
       </div>
@@ -1289,12 +1301,12 @@ function Winner({ standings, ctx, playoff }: { standings: Standing[]; ctx: Ctx; 
             (s) =>
               s && (
                 <div key={s.playerId}>
-                  <span className="muted">{s.rank} место</span>
+                  <span className="muted">{tr('{n} место', { n: s.rank })}</span>
                   <span className="name-cell">
                     <Avatar index={ctx.color(s.playerId)} name={s.name} size={28} />
                     <span className="ellipsis">{s.name}</span>
                   </span>
-                  <span className="muted">{s.points} очк.</span>
+                  <span className="muted">{tr('{n} очк.', { n: s.points })}</span>
                 </div>
               ),
           )}

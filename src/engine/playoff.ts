@@ -1,6 +1,7 @@
 import { compareStandings, computeStandings, type Standing } from './standings';
 import { activePlayerCount, isRoundComplete } from './tournament';
 import { shuffle, type Rng } from './util';
+import { tr } from '../i18n';
 import type { Format, Playoff, Result, Round, Table, Tournament } from './types';
 
 /** Размеры плей-оффа: в драфте — сетка на выбывание, в Commander — один финальный стол. */
@@ -131,10 +132,10 @@ export function undoPlayoffRound(t: Tournament): Tournament {
 
 /** Название стадии по числу столов в раунде сетки. */
 export function stageLabel(tables: number, format: Format): string {
-  if (format === 'commander') return 'Финальный стол';
-  if (tables === 1) return 'Финал';
-  if (tables === 2) return 'Полуфинал';
-  return 'Четвертьфинал';
+  if (format === 'commander') return tr('Финальный стол');
+  if (tables === 1) return tr('Финал');
+  if (tables === 2) return tr('Полуфинал');
+  return tr('Четвертьфинал');
 }
 
 /**

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { playoffOptions } from '../engine/playoff';
 import { createTournament, recommendedRounds } from '../engine/tournament';
 import { DEFAULT_SCORING, MIN_PLAYERS, type Format } from '../engine/types';
+import { locale, tr } from '../i18n';
 import { addTournament, ensureRosterPlayer, useAppState } from '../store';
 import { Avatar, FORMAT_LABEL, PlayoffPicker, Segmented, Stepper, TopBar } from '../ui';
 
@@ -18,7 +19,7 @@ export function NewTournament() {
   const [scoring, setScoring] = useState(DEFAULT_SCORING.commander);
   const [playoffPick, setPlayoff] = useState(0);
 
-  const date = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  const date = new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   const defaultTitle = `${FORMAT_LABEL[format]} · ${date}`;
   const recommended = names.length >= MIN_PLAYERS[format] ? recommendedRounds(format, names.length) : 3;
   const totalRounds = rounds ?? recommended;
@@ -55,27 +56,27 @@ export function NewTournament() {
 
   return (
     <div className="page with-cta">
-      <TopBar title="Новый турнир" />
+      <TopBar title={tr('Новый турнир')} />
 
       <section className="field">
-        <label>Формат</label>
+        <label>{tr('Формат')}</label>
         <Segmented
           value={format}
           onChange={setFormat}
           options={[
-            { value: 'draft', label: 'Драфт / Limited' },
+            { value: 'draft', label: tr('Драфт / Limited') },
             { value: 'commander', label: 'Commander' },
           ]}
         />
         <p className="hint">
           {format === 'draft'
-            ? 'Матчи 1 на 1. Раунд 1 — с сидящим напротив, дальше швейцарская система.'
-            : 'Столы по 4 игрока (или по 3, если не делится). Побеждает один игрок за столом.'}
+            ? tr('Матчи 1 на 1. Раунд 1 — с сидящим напротив, дальше швейцарская система.')
+            : tr('Столы по 4 игрока (или по 3, если не делится). Побеждает один игрок за столом.')}
         </p>
       </section>
 
       <section className="field">
-        <label htmlFor="title">Название</label>
+        <label htmlFor="title">{tr('Название')}</label>
         <input
           id="title"
           className="input"
@@ -87,20 +88,22 @@ export function NewTournament() {
       </section>
 
       <section className="field">
-        <label htmlFor="player">Игроки · {names.length}</label>
+        <label htmlFor="player">
+          {tr('Игроки')} · {names.length}
+        </label>
         <form className="add-row" onSubmit={submitName}>
           <input
             id="player"
             className="input"
             value={input}
             maxLength={MAX_NAME}
-            placeholder="Имя игрока"
+            placeholder={tr('Имя игрока')}
             autoComplete="off"
             enterKeyHint="done"
             onChange={(e) => setInput(e.target.value)}
           />
           <button className="btn primary" type="submit" disabled={!input.trim()}>
-            Добавить
+            {tr('Добавить')}
           </button>
         </form>
 
@@ -122,7 +125,7 @@ export function NewTournament() {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={`Убрать игрока ${n}`}
+                aria-label={tr('Убрать игрока {name}', { name: n })}
                 onClick={() => setNames(names.filter((x) => x !== n))}
               >
                 ✕
@@ -134,32 +137,36 @@ export function NewTournament() {
 
       <section className="field row">
         <div className="grow">
-          <label>Раундов</label>
+          <label>{tr('Раундов')}</label>
           <p className="hint">
             {names.length >= MIN_PLAYERS[format]
-              ? `Для такого числа игроков обычно играют ${recommended}.`
-              : `Рекомендуем ${recommended}.`}
+              ? tr('Для такого числа игроков обычно играют {n}.', { n: recommended })
+              : tr('Рекомендуем {n}.', { n: recommended })}
           </p>
         </div>
-        <Stepper label="Раундов" value={totalRounds} min={1} max={12} onChange={setRounds} />
+        <Stepper label={tr('Раундов')} value={totalRounds} min={1} max={12} onChange={setRounds} />
       </section>
 
       <section className="field">
-        <label>Плей-офф</label>
+        <label>{tr('Плей-офф')}</label>
         <PlayoffPicker format={format} options={playoffChoices} value={playoff} onChange={setPlayoff} />
         <p className="hint">
           {playoff === 0
-            ? 'Победитель — лучший по таблице после всех раундов.'
+            ? tr('Победитель — лучший по таблице после всех раундов.')
             : format === 'draft'
-              ? `После раундов лучшие ${playoff} играют на выбывание: первый с последним из топа. Победитель финала — чемпион.`
-              : `После раундов лучшие ${playoff} садятся за финальный стол, его победитель — чемпион.`}
-          {playoffChoices.length < (format === 'draft' ? 3 : 2) && ' Больше вариантов появится, когда добавите игроков.'}
+              ? tr(
+                  'После раундов лучшие {n} играют на выбывание: первый с последним из топа. Победитель финала — чемпион.',
+                  { n: playoff },
+                )
+              : tr('После раундов лучшие {n} садятся за финальный стол, его победитель — чемпион.', { n: playoff })}
+          {playoffChoices.length < (format === 'draft' ? 3 : 2) &&
+            ' ' + tr('Больше вариантов появится, когда добавите игроков.')}
         </p>
       </section>
 
       {format === 'commander' && (
         <section className="field">
-          <label>Очки за стол</label>
+          <label>{tr('Очки за стол')}</label>
           <div className="scoring">
             {(
               [
@@ -169,8 +176,8 @@ export function NewTournament() {
               ] as const
             ).map(([key, label]) => (
               <div key={key}>
-                <span className="hint">{label}</span>
-                <Stepper label={label} value={scoring[key]} min={0} max={10} onChange={(v) => setScoring({ ...scoring, [key]: v })} />
+                <span className="hint">{tr(label)}</span>
+                <Stepper label={tr(label)} value={scoring[key]} min={0} max={10} onChange={(v) => setScoring({ ...scoring, [key]: v })} />
               </div>
             ))}
           </div>
@@ -180,10 +187,10 @@ export function NewTournament() {
       <div className="cta">
         <button className="btn primary big" type="button" disabled={missing > 0} onClick={create}>
           {missing > 0
-            ? `Добавьте ещё ${missing}`
+            ? tr('Добавьте ещё {n}', { n: missing })
             : format === 'draft'
-              ? 'Рассадить за стол'
-              : 'Создать столы'}
+              ? tr('Рассадить за стол')
+              : tr('Создать столы')}
         </button>
       </div>
     </div>

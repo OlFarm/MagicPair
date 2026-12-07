@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState } from 'react';
 import { computePlayerStats, type PlayerStats } from '../engine/stats';
 import type { Format } from '../engine/types';
@@ -25,26 +26,26 @@ export function Stats() {
     (p) => p.winRate,
   );
   const highlights = [
-    mostTitles && { label: 'Больше всех титулов', player: mostTitles, value: String(mostTitles.titles) },
-    mostWins && { label: 'Больше всех побед', player: mostWins, value: String(mostWins.wins) },
-    bestRate && { label: `Лучший процент побед (от ${MIN_MATCHES} матчей)`, player: bestRate, value: pct(bestRate.winRate) },
+    mostTitles && { label: tr('Больше всех титулов'), player: mostTitles, value: String(mostTitles.titles) },
+    mostWins && { label: tr('Больше всех побед'), player: mostWins, value: String(mostWins.wins) },
+    bestRate && { label: tr('Лучший процент побед (от {n} матчей)', { n: MIN_MATCHES }), player: bestRate, value: pct(bestRate.winRate) },
   ].filter((h) => !!h);
 
   return (
     <div className="page">
-      <TopBar title="Статистика" sub="По всем турнирам на этом устройстве" />
+      <TopBar title={tr('Статистика')} sub={tr('По всем турнирам на этом устройстве')} />
       <Segmented
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: 'Все' },
-          { value: 'draft', label: 'Драфт' },
+          { value: 'all', label: tr('Все') },
+          { value: 'draft', label: tr('Драфт') },
           { value: 'commander', label: 'Commander' },
         ]}
       />
 
       {rows.length === 0 ? (
-        <p className="empty">Пока нет данных. Статистика появится после первого турнира.</p>
+        <p className="empty">{tr('Пока нет данных. Статистика появится после первого турнира.')}</p>
       ) : (
         <>
           <div className="highlights">
@@ -65,12 +66,12 @@ export function Stats() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th className="left">Игрок</th>
-                  <th title="Первые места">Титулы</th>
-                  <th title="Места 1–3">Топ-3</th>
-                  <th title="Победы, поражения, ничьи">В-П-Н</th>
-                  <th>Побед</th>
-                  <th>Турниры</th>
+                  <th className="left">{tr('Игрок')}</th>
+                  <th title={tr('Первые места')}>{tr('Титулы')}</th>
+                  <th title={tr('Места 1–3')}>{tr('Топ-3')}</th>
+                  <th title={tr('Победы, поражения, ничьи')}>{tr('В-П-Н')}</th>
+                  <th>{tr('Побед')}</th>
+                  <th>{tr('Турниры')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -96,8 +97,9 @@ export function Stats() {
             </table>
           </div>
           <p className="hint">
-            Титулы и топ-3 считаются только по завершённым турнирам. Победы — это выигранные матчи (драфт) или столы
-            (Commander), баи не учитываются.
+            {tr(
+              'Титулы и топ-3 считаются только по завершённым турнирам. Победы — это выигранные матчи (драфт) или столы (Commander), баи не учитываются.',
+            )}
           </p>
         </>
       )}

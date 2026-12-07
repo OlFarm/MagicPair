@@ -1,6 +1,7 @@
 // «Поделиться итогами»: текст для чата и картинка с таблицей. Всё собирается в браузере, без сети.
 import type { Standing } from './engine/standings';
 import type { Tournament } from './engine/types';
+import { tr } from './i18n';
 import { downloadFile, FORMAT_LABEL, playersLabel, plural } from './ui';
 
 const record = (s: Standing) => `${s.wins}-${s.losses}-${s.draws}`;
@@ -9,17 +10,17 @@ const roundsLabel = (n: number) => `${n} ${plural(n, ['раунд', 'раунд�
 
 function subtitle(t: Tournament) {
   return `${FORMAT_LABEL[t.format]} · ${playersLabel(t.players.length)} · ${roundsLabel(t.rounds.length)}${
-    t.playoff ? ' + плей-офф' : ''
+    t.playoff ? tr(' + плей-офф') : ''
   }`;
 }
 
 /** Итоги турнира текстом — для мессенджера. */
 export function resultsText(t: Tournament, standings: Standing[]): string {
   const lines = [t.name, subtitle(t)];
-  if (t.finished && standings[0]) lines.push('', `Победитель: ${standings[0].name}`);
+  if (t.finished && standings[0]) lines.push('', tr('Победитель: {name}', { name: standings[0].name }));
   lines.push('');
-  for (const s of standings) lines.push(`${s.rank}. ${s.name} — ${points(s.points)} (${record(s)})${s.dropped ? ', дроп' : ''}`);
-  lines.push('', 'Паринги — MagicPair');
+  for (const s of standings) lines.push(`${s.rank}. ${s.name} — ${points(s.points)} (${record(s)})${s.dropped ? tr(', дроп') : ''}`);
+  lines.push('', tr('Паринги — MagicPair'));
   return lines.join('\n');
 }
 
@@ -82,14 +83,14 @@ export function drawResults(t: Tournament, standings: Standing[]): HTMLCanvasEle
     g.fill();
     g.fillStyle = '#f4eedd';
     g.font = font(40, 750);
-    g.fillText(fit(`Победитель: ${standings[0].name}`, W - 180), 90, 252);
+    g.fillText(fit(tr('Победитель: {name}', { name: standings[0].name }), W - 180), 90, 252);
   }
 
   g.font = font(26, 600);
   g.fillStyle = '#a9b3a2';
   g.textAlign = 'right';
-  g.fillText('ОЧКИ', W - 230, TOP - 10);
-  g.fillText('В-П-Н', W - 60, TOP - 10);
+  g.fillText(tr('ОЧКИ'), W - 230, TOP - 10);
+  g.fillText(tr('В-П-Н'), W - 60, TOP - 10);
 
   standings.forEach((s, i) => {
     const y = TOP + 30 + i * ROW;
@@ -117,7 +118,7 @@ export function drawResults(t: Tournament, standings: Standing[]): HTMLCanvasEle
   g.textAlign = 'left';
   g.font = font(26);
   g.fillStyle = '#7f8a7a';
-  g.fillText('Паринги — MagicPair', 60, H - 50);
+  g.fillText(tr('Паринги — MagicPair'), 60, H - 50);
   return c;
 }
 

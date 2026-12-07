@@ -3,8 +3,52 @@ import { backupFileName, EMPTY_STATE, parseStored, serializeBackup, type AppStat
 import { newLifeGame, parseLifeGame, type LifeGame } from './engine/life';
 import type { Tournament } from './engine/types';
 import { uid } from './engine/util';
+import { getLang, setLang, subscribeLang, tr, type Lang } from './i18n';
 
 export type { AppState, RosterPlayer } from './backup';
+
+// ---------- Язык интерфейса ----------
+// Читается первым: от языка зависят и подписи, которые создаются при загрузке (имена в счётчике жизней).
+
+const LANG_KEY = 'podpair:lang';
+
+function loadLang(): Lang {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'ru' || saved === 'en') return saved;
+    // Выбора ещё не было. Если турниры уже есть — человек пользовался русской версией, её и оставляем.
+    if (localStorage.getItem('podpair:v1') !== null) return 'ru';
+  } catch {
+    // хранилище недоступно — решаем по языку браузера
+  }
+  const nav = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : 'ru';
+  return /^(ru|uk|be|kk)\b/.test(nav) ? 'ru' : 'en';
+}
+
+function applyLang(l: Lang) {
+  setLang(l);
+  if (typeof document !== 'undefined') document.documentElement.lang = l;
+}
+
+applyLang(loadLang());
+
+/** Переключает язык и запоминает выбор на устройстве. */
+export function chooseLang(l: Lang) {
+  try {
+    localStorage.setItem(LANG_KEY, l);
+  } catch {
+    // не запомнится, но переключится до закрытия вкладки
+  }
+  applyLang(l);
+  // Имена «Игрок 1» / «Player 1», которые счётчик дал сам, переводим; свои имена не трогаем.
+  const renamed = life.players.map((p) => {
+    const n = p.name.match(/^(?:Игрок|Player) (\d+)$/)?.[1];
+    return n ? { ...p, name: tr('Игрок {n}', { n }) } : p;
+  });
+  if (renamed.some((p, i) => p !== life.players[i])) saveLife({ ...life, players: renamed });
+}
+
+export const useLang = () => useSyncExternalStore(subscribeLang, getLang);
 
 // Всё хранилище спрятано за этим модулем: позже сюда можно добавить синхронизацию с сервером.
 const KEY = 'podpair:v1';

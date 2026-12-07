@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { getAppState, saveBackupFile } from './store';
+import { tr } from './i18n';
 import { downloadFile } from './ui';
 
 /**
@@ -32,10 +33,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return (
       <div className="page">
         <div className="notice warn" role="alert">
-          <strong>Что-то пошло не так</strong>
+          <strong>{tr('Что-то пошло не так')}</strong>
           <p>
-            Этот экран не удалось показать. Ваши турниры не удалены. Сохраните копию в файл на всякий случай и
-            попробуйте открыть приложение заново.
+            {tr(
+              'Этот экран не удалось показать. Ваши турниры не удалены. Сохраните копию в файл на всякий случай и попробуйте открыть приложение заново.',
+            )}
           </p>
           <div className="notice-actions">
             {hasData && (
@@ -47,7 +49,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
                   this.setState({ saved: true });
                 }}
               >
-                Сохранить копию в файл
+                {tr('Сохранить копию в файл')}
               </button>
             )}
             <button
@@ -58,10 +60,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
                 else location.reload();
               }}
             >
-              На главную
+              {tr('На главную')}
             </button>
           </div>
-          {this.state.saved && <p className="hint">Копия сохранена в загрузки.</p>}
+          {this.state.saved && <p className="hint">{tr('Копия сохранена в загрузки.')}</p>}
         </div>
       </div>
     );
