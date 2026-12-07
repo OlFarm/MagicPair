@@ -1784,6 +1784,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
 /* Сохранность данных */
 
 .notice.ask {
