@@ -241,12 +241,16 @@ export function Home() {
       <a className="btn primary big" href="#/new">
         Новый турнир
       </a>
-      <a className="btn ghost big" href="#/stats">
-        Статистика игроков
-      </a>
-      <a className="btn ghost big" href="#/life">
-        Счётчик жизней и кубик
-      </a>
+      <div className="home-duo">
+        <a className="btn ghost" href="#/life">
+          Счётчик жизней
+          <small>и кубик</small>
+        </a>
+        <a className="btn ghost" href="#/stats">
+          Статистика
+          <small>игроков</small>
+        </a>
+      </div>
 
       <h2>Турниры</h2>
       {tournaments.length === 0 && (

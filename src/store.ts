@@ -201,27 +201,44 @@ export function undoLife() {
  */
 export type ScreenMode = 'always' | 'idle' | 'never';
 
+/**
+ * Фон стола в счётчике — базовые земли в тёмных оттенках пяти цветов. Все фоны статичные;
+ * wastes («Пустошь») — чисто чёрный, самый экономный на OLED. По умолчанию — forest, зелёное сукно.
+ */
+export type LifeBg = 'forest' | 'plains' | 'island' | 'swamp' | 'mountain' | 'wastes';
+/** Вид плиток игроков: line — цветной контур, fill — заливка цветом игрока, bare — без рамок. */
+export type LifeTiles = 'line' | 'fill' | 'bare';
+
 export interface LifeSettings {
   screen: ScreenMode;
+  bg: LifeBg;
+  tiles: LifeTiles;
 }
 
 const SCREEN_MODES: ScreenMode[] = ['always', 'idle', 'never'];
+export const LIFE_BGS: LifeBg[] = ['forest', 'plains', 'island', 'swamp', 'mountain', 'wastes'];
+export const LIFE_TILES: LifeTiles[] = ['line', 'fill', 'bare'];
 
 function loadLifeSettings(): LifeSettings {
+  const settings: LifeSettings = { screen: 'idle', bg: 'forest', tiles: 'line' };
   try {
+    // Старые настройки (только screen) читаются как есть: новые поля получают умолчания.
     const raw = JSON.parse(localStorage.getItem(LIFE_SETTINGS_KEY) ?? 'null');
-    if (SCREEN_MODES.includes(raw?.screen)) return { screen: raw.screen };
+    if (SCREEN_MODES.includes(raw?.screen)) settings.screen = raw.screen;
+    if (LIFE_BGS.includes(raw?.bg)) settings.bg = raw.bg;
+    if (LIFE_TILES.includes(raw?.tiles)) settings.tiles = raw.tiles;
   } catch {
     // по умолчанию
   }
-  return { screen: 'idle' };
+  return settings;
 }
 
 let lifeSettings = loadLifeSettings();
 
 export const useLifeSettings = () => useSyncExternalStore(subscribe, () => lifeSettings);
 
-export function setLifeSettings(next: LifeSettings) {
+export function setLifeSettings(patch: Partial<LifeSettings>) {
+  const next = { ...lifeSettings, ...patch };
   lifeSettings = next;
   try {
     localStorage.setItem(LIFE_SETTINGS_KEY, JSON.stringify(next));

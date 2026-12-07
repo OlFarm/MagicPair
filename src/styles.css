@@ -1,16 +1,17 @@
 :root {
   color-scheme: dark;
-  --bg: #0d0b1a;
-  --panel: rgba(255, 255, 255, 0.055);
-  --panel-strong: rgba(255, 255, 255, 0.1);
-  --line: rgba(255, 255, 255, 0.11);
-  --text: #f3effc;
-  --muted: #a69fc0;
-  --gold: #f2c14e;
-  --gold-deep: #d99a2b;
-  --violet: #8b6cf6;
+  /* Тема «Игровой стол»: тёмно-зелёное сукно, латунь, кремовый текст. */
+  --bg: #0a1610;
+  --panel: rgba(0, 0, 0, 0.28);
+  --panel-strong: rgba(255, 255, 255, 0.09);
+  --line: rgba(224, 196, 140, 0.2);
+  --text: #f4eedd;
+  --muted: #a9b3a2;
+  --gold: #e3b862;
+  --gold-deep: #b98a35;
+  --accent: #2f8a5e;
   --green: #45b07a;
-  --radius: 18px;
+  --radius: 16px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -27,9 +28,7 @@ body {
   min-height: 100dvh;
   color: var(--text);
   background:
-    radial-gradient(60rem 30rem at 0% -10%, rgba(139, 108, 246, 0.28), transparent 60%),
-    radial-gradient(50rem 30rem at 110% 30%, rgba(74, 163, 223, 0.16), transparent 60%),
-    radial-gradient(40rem 30rem at 30% 110%, rgba(242, 193, 78, 0.1), transparent 60%), var(--bg);
+    radial-gradient(130% 34rem at 50% 0%, #1a3d2e, transparent 72%), var(--bg);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -139,7 +138,7 @@ ul {
 }
 
 .hero img {
-  filter: drop-shadow(0 10px 30px rgba(139, 108, 246, 0.55));
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
 }
 
 .hero h1 {
@@ -219,7 +218,7 @@ ul {
 .btn.primary {
   background: linear-gradient(135deg, var(--gold), var(--gold-deep));
   color: #23180a;
-  box-shadow: 0 8px 26px rgba(242, 193, 78, 0.28);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 .btn.primary:disabled {
@@ -235,8 +234,8 @@ ul {
 }
 
 .btn.ghost.on {
-  background: rgba(139, 108, 246, 0.3);
-  border-color: var(--violet);
+  background: rgba(47, 138, 94, 0.3);
+  border-color: var(--accent);
 }
 
 .btn.text {
@@ -269,9 +268,11 @@ ul {
   color: var(--muted);
 }
 
-.icon-btn:hover {
-  background: var(--panel-strong);
-  color: var(--text);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--panel-strong);
+    color: var(--text);
+  }
 }
 
 .cta {
@@ -297,7 +298,7 @@ ul {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
 }
 
 .field {
@@ -331,7 +332,7 @@ ul {
 }
 
 .input::placeholder {
-  color: #7d769a;
+  color: #7f8a7a;
 }
 
 .add-row {
@@ -364,9 +365,8 @@ ul {
 }
 
 .seg button.on {
-  background: linear-gradient(135deg, rgba(139, 108, 246, 0.9), rgba(96, 74, 200, 0.9));
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(139, 108, 246, 0.35);
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+  color: #1d1608;
 }
 
 .chips {
@@ -384,9 +384,11 @@ ul {
   color: var(--muted);
 }
 
-.chip:hover {
-  color: var(--text);
-  border-color: var(--violet);
+@media (hover: hover) {
+  .chip:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
 }
 
 .player-list {
@@ -504,8 +506,14 @@ ul {
   transition: border-color 0.15s;
 }
 
-.t-card:hover {
-  border-color: var(--violet);
+@media (hover: hover) {
+  .t-card:hover {
+    border-color: var(--accent);
+  }
+}
+
+.t-card:active {
+  background: var(--panel-strong);
 }
 
 .t-card.done {
@@ -602,7 +610,7 @@ ul {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: #1b1630;
+  background: #0d1c14;
   border: 1px solid var(--line);
   font-size: 0.7rem;
   font-style: normal;
@@ -736,8 +744,8 @@ ul {
 }
 
 .score button.on {
-  background: var(--violet);
-  border-color: var(--violet);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
   transform: scale(1.08);
 }
@@ -853,9 +861,8 @@ ul {
   border-radius: 24px;
   text-align: center;
   background:
-    radial-gradient(circle at 50% 0%, rgba(242, 193, 78, 0.35), transparent 65%), rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(242, 193, 78, 0.5);
-  box-shadow: 0 20px 60px rgba(242, 193, 78, 0.15);
+    radial-gradient(circle at 50% 0%, rgba(227, 184, 98, 0.22), transparent 65%), rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(227, 184, 98, 0.45);
 }
 
 .winner-label {
@@ -866,24 +873,92 @@ ul {
   font-weight: 700;
 }
 
-.winner > .avatar {
+.wcard {
+  position: relative;
+  width: min(100%, 290px);
+  margin: 6px 0 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 14px;
+  background: #0c0a07;
+  border: 1px solid rgba(227, 184, 98, 0.55);
   box-shadow:
-    0 0 0 4px var(--gold),
-    0 0 40px rgba(242, 193, 78, 0.6);
+    0 14px 34px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+  text-align: left;
   animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
-.winner h2 {
-  font-size: 1.9rem;
-  letter-spacing: -0.01em;
-  text-transform: none;
-  color: var(--text);
+.wcard-bar {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #e9c273, #b98a35);
+  color: #1d1608;
+  font-size: 1.05rem;
   font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
   overflow-wrap: anywhere;
 }
 
-.winner p {
-  color: var(--muted);
+.wcard-type {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.wcard-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 40%, #2d6a4c, #0f261b 75%);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+.wcard-art .avatar {
+  box-shadow:
+    0 0 0 4px var(--gold),
+    0 6px 22px rgba(0, 0, 0, 0.5);
+}
+
+.wcard-text {
+  min-height: 86px;
+  padding: 10px 12px 22px;
+  border-radius: 6px;
+  background: #ece3cc;
+  color: #2a2418;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wcard-text p {
+  color: inherit;
+}
+
+.wcard-text em {
+  color: #5d5340;
+}
+
+.wcard-pt {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-width: 58px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #e9c273, #b98a35);
+  border: 2px solid #0c0a07;
+  color: #1d1608;
+  font-weight: 800;
+  font-size: 1.05rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .podium {
@@ -942,7 +1017,7 @@ ul {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px 16px;
-  margin: 4px 0 16px;
+  margin: 0;
   line-height: 1.45;
 }
 
@@ -971,6 +1046,10 @@ ul {
 
 .backup {
   margin-top: 28px;
+}
+
+.backup > h2 {
+  margin: 0 0 10px;
 }
 
 .backup-actions > .btn {
@@ -1007,7 +1086,7 @@ ul {
 }
 
 .clock.running {
-  border-color: rgba(139, 108, 246, 0.55);
+  border-color: rgba(47, 138, 94, 0.7);
 }
 
 .clock.over {
@@ -1071,8 +1150,9 @@ ul {
 }
 
 /* Счётчик жизней
-   Экономия батареи: чисто чёрный фон (на OLED чёрные пиксели не светятся), без размытия,
-   градиентов и анимаций — перерисовывается только плитка, по которой тапнули. */
+   Экономия батареи: по умолчанию чисто чёрный фон (на OLED чёрные пиксели не светятся), без размытия
+   и постоянных анимаций — перерисовывается только плитка, по которой тапнули. Другие фоны — по выбору
+   в меню: статичные и тёмные. Движение есть только у панелей, коротко и по действию. */
 
 .life-screen {
   position: fixed;
@@ -1085,6 +1165,26 @@ ul {
   user-select: none;
   -webkit-user-select: none;
   overscroll-behavior: none;
+}
+
+/* Фоны стола. Те же классы красят образцы в меню. */
+.bg-forest {
+  background: radial-gradient(120% 80% at 50% 50%, #14301f, #06100b);
+}
+.bg-plains {
+  background: radial-gradient(120% 80% at 50% 50%, #2e2916, #100e07);
+}
+.bg-island {
+  background: radial-gradient(120% 80% at 50% 50%, #0f2238, #050a12);
+}
+.bg-swamp {
+  background: radial-gradient(120% 80% at 50% 50%, #211a2e, #0a0810);
+}
+.bg-mountain {
+  background: radial-gradient(120% 80% at 50% 50%, #33151a, #100608);
+}
+.bg-wastes {
+  background: #000;
 }
 
 .life-board {
@@ -1105,7 +1205,6 @@ ul {
   min-height: 0;
   border-radius: 16px;
   border: 1.5px solid color-mix(in srgb, var(--mana) 55%, transparent);
-  background: #000;
   overflow: hidden;
   container-type: size;
 }
@@ -1114,7 +1213,16 @@ ul {
   grid-column: 1 / -1;
 }
 
-.life-tile.out {
+.tiles-fill .life-tile {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mana) 20%, #050505);
+}
+
+.tiles-bare .life-tile {
+  border-color: transparent;
+}
+
+.life-screen .life-tile.out {
   border-color: #333;
   opacity: 0.5;
 }
@@ -1211,7 +1319,7 @@ ul {
 }
 
 .life-tap:active {
-  background: #151515;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .life-value {
@@ -1301,12 +1409,60 @@ ul {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  --sheet-max: 88dvh;
+  animation: shade-in 0.2s ease-out;
+  transition: opacity 0.18s ease-in;
+}
+
+.sheet-backdrop.closing {
+  opacity: 0;
+}
+
+/* Панель игрока повёрнута к его месту за столом — так же, как его плитка. */
+.sheet-backdrop.rot180 {
+  transform: rotate(180deg);
+}
+
+.sheet-backdrop.rot90,
+.sheet-backdrop.rotm90 {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100dvw;
+  --sheet-max: 92dvw;
+}
+
+.sheet-backdrop.rot90 .sheet,
+.sheet-backdrop.rotm90 .sheet {
+  max-width: none;
+  padding-bottom: 20px;
+}
+
+.sheet-backdrop.rot90 {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.sheet-backdrop.rotm90 {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 .sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 88dvh;
+  max-height: var(--sheet-max);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #0a0a0a;
@@ -1318,6 +1474,12 @@ ul {
   flex-direction: column;
   gap: 6px;
   user-select: none;
+  animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.18s ease-in;
+}
+
+.sheet-backdrop.closing .sheet {
+  transform: translateY(100%);
 }
 
 .sheet-head {
@@ -1444,6 +1606,39 @@ ul {
   justify-content: space-between;
 }
 
+/* Выбор фона стола */
+
+.bg-picks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.bg-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 1px solid #2c2c2c;
+  background: none;
+  font-size: 0.88rem;
+}
+
+.bg-pick i {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #3a3a3a;
+}
+
+.bg-pick.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
 /* Кубик */
 
 .dice-actions {
@@ -1464,6 +1659,11 @@ ul {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+}
+
+.dice-result em {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .dice-result strong {
@@ -1494,13 +1694,92 @@ button {
   user-select: none;
 }
 
-/* Панель кнопок над столами */
+/* Отклик на нажатие: палец должен видеть, что кнопка сработала. Только цвет, без движения. */
+
+.icon-btn:active,
+.chip:active,
+.back:active,
+.seg button:not(.on):active,
+.stepper button:active:not(:disabled),
+.score button:not(.on):active:not(:disabled),
+.round-pills button:not(.on):active,
+.round-btn:active,
+.pod-row:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text);
+}
+
+/* Главная: два второстепенных раздела в один ряд */
+
+.home-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.home-duo .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.home-duo small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+/* Панель кнопок над столами: одна строка, лишнее листается вбок */
 
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.toolbar > * {
+  flex: none;
+}
+
+/* Таймер раунда в одну строку: столы важнее и должны быть видны сразу */
+
+.clock.compact {
+  padding: 10px 12px 10px 16px;
+  gap: 8px;
+}
+
+.clock-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.clock.compact .clock-head {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.clock.compact .clock-digits {
+  text-align: left;
+  font-size: 2.1rem;
+}
+
+.clock.compact .clock-actions {
+  justify-content: flex-start;
+}
+
+.clock.compact .stepper button {
+  width: 36px;
+  height: 36px;
 }
 
 .tag {
@@ -1538,8 +1817,8 @@ button {
 }
 
 .pod-row.picked {
-  border-color: var(--violet);
-  background: rgba(139, 108, 246, 0.22);
+  border-color: var(--accent);
+  background: rgba(47, 138, 94, 0.22);
 }
 
 .table-card.fixed {
@@ -1668,11 +1947,13 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
 /* Сохранность данных */
 
 .notice.ask {
-  border-color: rgba(154, 134, 196, 0.55);
-  background: rgba(154, 134, 196, 0.1);
+  border-color: rgba(227, 184, 98, 0.5);
+  background: rgba(0, 0, 0, 0.3);
 }
 
 .notice.ask .hint {

@@ -29,12 +29,16 @@ import {
 } from '../engine/life';
 import {
   setLifeGame,
+  LIFE_BGS,
   setLifeSettings,
   undoLife,
   useAppState,
   useCanUndoLife,
   useLifeGame,
   useLifeSettings,
+  type LifeBg,
+  type LifeSettings,
+  type LifeTiles,
   type ScreenMode,
 } from '../store';
 import { lifeBackHref } from '../nav';
@@ -102,10 +106,14 @@ export function Life() {
   );
 
   const seats = seatsFor(game.players.length);
-  const player = panel ? game.players.find((p) => p.id === panel) : undefined;
+  const playerIndex = panel ? game.players.findIndex((p) => p.id === panel) : -1;
+  const player = game.players[playerIndex];
 
   return (
-    <div className={`life-screen ${game.players.length === 2 ? 'duo' : ''}`} onPointerDownCapture={touch}>
+    <div
+      className={`life-screen bg-${settings.bg} tiles-${settings.tiles} ${game.players.length === 2 ? 'duo' : ''}`}
+      onPointerDownCapture={touch}
+    >
       <TournamentAlarm />
       <div className="life-board">
         {game.players.map((p, i) => (
@@ -119,8 +127,8 @@ export function Life() {
         </svg>
       </button>
 
-      {player && <PlayerPanel game={game} player={player} onClose={() => setPanel(null)} />}
-      {menu && <LifeMenu game={game} screen={settings.screen} onClose={() => setMenu(false)} />}
+      {player && <PlayerPanel game={game} player={player} rot={seats[playerIndex].rot} onClose={() => setPanel(null)} />}
+      {menu && <LifeMenu game={game} settings={settings} onClose={() => setMenu(false)} />}
     </div>
   );
 }
@@ -241,19 +249,45 @@ function LifeTile({
 
 // ---------- Общие элементы панелей ----------
 
-function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+/** Сколько длится закрытие панели: столько же, сколько переход в styles.css. */
+const SHEET_CLOSE_MS = 180;
+
+/**
+ * Панель выезжает от края и уезжает обратно. `rot` поворачивает её к игроку, который её открыл:
+ * сидящий напротив или сбоку читает своё меню не вверх ногами.
+ */
+function Sheet({
+  title,
+  onClose,
+  rot = 0,
+  children,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  rot?: Seat['rot'];
+  children: ReactNode;
+}) {
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const close = () => {
+    if (closing) return;
+    setClosing(true);
+    timer.current = setTimeout(onClose, SHEET_CLOSE_MS);
+  };
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  });
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop rot${rot < 0 ? 'm90' : rot} ${closing ? 'closing' : ''}`} onClick={close}>
       <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={close}>
             ✕
           </button>
         </div>
@@ -302,7 +336,17 @@ function CounterRow({
 
 // ---------- Панель игрока ----------
 
-function PlayerPanel({ game, player: p, onClose }: { game: LifeGame; player: LifePlayer; onClose: () => void }) {
+function PlayerPanel({
+  game,
+  player: p,
+  rot,
+  onClose,
+}: {
+  game: LifeGame;
+  player: LifePlayer;
+  rot: Seat['rot'];
+  onClose: () => void;
+}) {
   const set = (fn: (g: LifeGame) => LifeGame) => setLifeGame(fn);
   const opponents = game.players.filter((x) => x.id !== p.id);
   const missing = STANDARD_COUNTERS.filter((k) => !p.counters.some((c) => c.kind === k));
@@ -320,6 +364,7 @@ function PlayerPanel({ game, player: p, onClose }: { game: LifeGame; player: Lif
   return (
     <Sheet
       onClose={onClose}
+      rot={rot}
       title={
         <button type="button" className="sheet-title-btn" onClick={rename}>
           {p.name} <small className="muted">· изменить имя</small>
@@ -433,12 +478,29 @@ const SCREEN_HINT: Record<ScreenMode, string> = {
   never: 'Экран гаснет по настройкам телефона. Самый экономный режим.',
 };
 
-type Roll = { id: number; title: string; value: string };
+const BG_LABEL: Record<LifeBg, string> = {
+  forest: 'Лес',
+  plains: 'Равнина',
+  island: 'Остров',
+  swamp: 'Болото',
+  mountain: 'Гора',
+  wastes: 'Пустошь',
+};
 
-function LifeMenu({ game, screen, onClose }: { game: LifeGame; screen: ScreenMode; onClose: () => void }) {
+const TILES_OPTIONS: { value: LifeTiles; label: string }[] = [
+  { value: 'line', label: 'Контур' },
+  { value: 'fill', label: 'Заливка' },
+  { value: 'bare', label: 'Без рамок' },
+];
+
+type Roll = { id: number; title: string; value: string; note?: string };
+
+function LifeMenu({ game, settings, onClose }: { game: LifeGame; settings: LifeSettings; onClose: () => void }) {
+  const { screen } = settings;
   const canUndo = useCanUndoLife();
   const [roll, setRoll] = useState<Roll | null>(null);
-  const show = (title: string, value: string) => setRoll((r) => ({ id: (r?.id ?? 0) + 1, title, value }));
+  const show = (title: string, value: string, note?: string) =>
+    setRoll((r) => ({ id: (r?.id ?? 0) + 1, title, value, note }));
 
   const restart = (count: number, start: number) => {
     if (!confirmReset(game, 'Начать новую партию? Текущий счёт сбросится.')) return;
@@ -490,15 +552,18 @@ function LifeMenu({ game, screen, onClose }: { game: LifeGame; screen: ScreenMod
           <button
             type="button"
             className="btn ghost"
-            onClick={() => show('Первым ходит', game.players[rollDie(game.players.length, fairRng) - 1].name)}
+            onClick={() =>
+              show('Кубик на первый ход', game.players[rollDie(game.players.length, fairRng) - 1].name, 'Ходить или брать карту?')
+            }
           >
-            Кто первый
+            Первый ход
           </button>
         </div>
         {roll && (
           <div key={roll.id} className="dice-result" role="status">
             <span className="muted">{roll.title}</span>
             <strong>{roll.value}</strong>
+            {roll.note && <em>{roll.note}</em>}
           </div>
         )}
       </section>
@@ -546,6 +611,34 @@ function LifeMenu({ game, screen, onClose }: { game: LifeGame; screen: ScreenMod
           />
         </div>
         <p className="hint">Имя игрока меняется в его панели: нажмите на имя на плитке.</p>
+      </section>
+
+      <section className="sheet-section">
+        <h3>Оформление</h3>
+        <div className="bg-picks" role="radiogroup" aria-label="Фон стола">
+          {LIFE_BGS.map((bg) => (
+            <button
+              key={bg}
+              type="button"
+              role="radio"
+              aria-checked={settings.bg === bg}
+              className={`bg-pick ${settings.bg === bg ? 'on' : ''}`}
+              onClick={() => setLifeSettings({ bg })}
+            >
+              <i className={`bg-${bg}`} aria-hidden="true" />
+              {BG_LABEL[bg]}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          {settings.bg === 'wastes'
+            ? 'Пустошь — чисто чёрный фон, самый экономный: на OLED-экране чёрные точки не светятся.'
+            : 'Фон тёмный и неподвижный. Если важна батарея, выберите Пустошь: она чисто чёрная.'}
+        </p>
+        <div className="field">
+          <label>Плитки игроков</label>
+          <Segmented value={settings.tiles} options={TILES_OPTIONS} onChange={(v) => setLifeSettings({ tiles: v })} />
+        </div>
       </section>
 
       <section className="sheet-section">
