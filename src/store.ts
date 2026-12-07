@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EMPTY_STATE, parseStored, type AppState, type RosterPlayer } from './backup';
-import { LIFE_PLAYERS_RANGE, newLifeGame, type LifeGame } from './engine/life';
+import { newLifeGame, parseLifeGame, type LifeGame } from './engine/life';
 import type { Tournament } from './engine/types';
 import { uid } from './engine/util';
 
@@ -119,20 +119,15 @@ export function deleteTournament(id: string) {
 // Хранится, чтобы счёт не пропал при случайной перезагрузке или блокировке телефона.
 
 const LIFE_KEY = 'podpair:life';
+const LIFE_SETTINGS_KEY = 'podpair:life-settings';
+/** Сколько последних действий можно отменить. Хранятся только в памяти. */
+const UNDO_LIMIT = 50;
 
 function loadLife(): LifeGame {
   try {
     const raw = localStorage.getItem(LIFE_KEY);
-    if (raw) {
-      const g = JSON.parse(raw) as LifeGame;
-      const ok =
-        typeof g?.start === 'number' &&
-        Array.isArray(g.players) &&
-        g.players.length >= LIFE_PLAYERS_RANGE.min &&
-        g.players.length <= LIFE_PLAYERS_RANGE.max &&
-        g.players.every((p) => typeof p?.name === 'string' && Number.isFinite(p.life));
-      if (ok) return g;
-    }
+    const g = raw ? parseLifeGame(JSON.parse(raw)) : null;
+    if (g) return g;
   } catch {
     // нет хранилища или мусор — начинаем новую партию
   }
@@ -140,15 +135,69 @@ function loadLife(): LifeGame {
 }
 
 let life = loadLife();
+let lifeUndo: LifeGame[] = [];
 
 export const useLifeGame = () => useSyncExternalStore(subscribe, () => life);
+export const useCanUndoLife = () => useSyncExternalStore(subscribe, () => lifeUndo.length > 0);
 
-export function setLifeGame(next: LifeGame | ((g: LifeGame) => LifeGame)) {
-  life = typeof next === 'function' ? next(life) : next;
+function saveLife(next: LifeGame) {
+  life = next;
   try {
     localStorage.setItem(LIFE_KEY, JSON.stringify(life));
   } catch {
     // без хранилища счёт живёт до закрытия вкладки
+  }
+  notify();
+}
+
+/** Меняет партию и запоминает прежнее состояние, чтобы ошибочный тап можно было отменить. */
+export function setLifeGame(next: LifeGame | ((g: LifeGame) => LifeGame)) {
+  const value = typeof next === 'function' ? next(life) : next;
+  if (value === life) return;
+  lifeUndo = [...lifeUndo.slice(-(UNDO_LIMIT - 1)), life];
+  saveLife(value);
+}
+
+export function undoLife() {
+  const prev = lifeUndo.at(-1);
+  if (!prev) return;
+  lifeUndo = lifeUndo.slice(0, -1);
+  saveLife(prev);
+}
+
+/**
+ * always — экран не гаснет, пока открыт счётчик;
+ * idle   — не гаснет, пока по нему тапают, и отпускает через 5 минут без касаний;
+ * never  — экран гаснет как обычно, по настройкам телефона.
+ */
+export type ScreenMode = 'always' | 'idle' | 'never';
+
+export interface LifeSettings {
+  screen: ScreenMode;
+}
+
+const SCREEN_MODES: ScreenMode[] = ['always', 'idle', 'never'];
+
+function loadLifeSettings(): LifeSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIFE_SETTINGS_KEY) ?? 'null');
+    if (SCREEN_MODES.includes(raw?.screen)) return { screen: raw.screen };
+  } catch {
+    // по умолчанию
+  }
+  return { screen: 'idle' };
+}
+
+let lifeSettings = loadLifeSettings();
+
+export const useLifeSettings = () => useSyncExternalStore(subscribe, () => lifeSettings);
+
+export function setLifeSettings(next: LifeSettings) {
+  lifeSettings = next;
+  try {
+    localStorage.setItem(LIFE_SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // настройка живёт до закрытия вкладки
   }
   notify();
 }

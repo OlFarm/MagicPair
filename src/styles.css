@@ -1070,42 +1070,89 @@ ul {
   }
 }
 
-/* Счётчик жизней */
+/* Счётчик жизней
+   Экономия батареи: чисто чёрный фон (на OLED чёрные пиксели не светятся), без размытия,
+   градиентов и анимаций — перерисовывается только плитка, по которой тапнули. */
 
-.life-page {
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+.life-screen {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  padding: 6px;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
 }
 
-.life-grid {
+.life-board {
+  height: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-auto-rows: 1fr;
+  gap: 6px;
 }
 
-.life-grid.two {
+.life-screen.duo .life-board {
   grid-template-columns: 1fr;
 }
 
 .life-tile {
   position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--mana) 55%, transparent);
+  background: #000;
+  overflow: hidden;
+  container-type: size;
+}
+
+.life-tile.wide {
+  grid-column: 1 / -1;
+}
+
+.life-tile.out {
+  border-color: #333;
+  opacity: 0.5;
+}
+
+/* Содержимое плитки поворачивается к игроку. Для поворота на 90° меняем стороны местами. */
+.life-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  user-select: none;
-  transition: opacity 0.2s;
+  padding: 6px 8px;
+  container-type: size;
 }
 
-/* В партии на двоих верхний игрок сидит напротив — его плитка перевёрнута. */
-.life-tile.flip {
-  transform: rotate(180deg);
+.life-frame.rot0,
+.life-frame.rot180 {
+  width: 100cqw;
+  height: 100cqh;
 }
 
-.life-tile.dead {
-  opacity: 0.45;
+.life-frame.rot90,
+.life-frame.rotm90 {
+  width: 100cqh;
+  height: 100cqw;
+}
+
+.life-frame.rot0 {
+  transform: translate(-50%, -50%);
+}
+.life-frame.rot180 {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.life-frame.rot90 {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.life-frame.rotm90 {
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 .life-name {
@@ -1113,61 +1160,81 @@ ul {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 34px;
+  padding: 0 4px;
   border: none;
   background: none;
-  padding: 2px;
-  color: var(--muted);
-  font-size: 0.9rem;
+  color: #bbb;
+  font-size: 0.95rem;
   text-align: left;
 }
 
+.life-name i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mana);
+}
+
+.life-name b {
+  margin-left: auto;
+  color: #777;
+  font-weight: 700;
+}
+
 .life-main {
+  position: relative;
+  flex: 1;
   display: flex;
-  align-items: stretch;
+  min-height: 0;
 }
 
 .life-tap {
   flex: 1;
-  min-height: 96px;
   border: none;
-  border-radius: 14px;
+  border-radius: 12px;
   background: none;
-  font-size: 1.8rem;
-  color: var(--muted);
+  color: #555;
+  font-size: clamp(1.4rem, 12cqmin, 2.4rem);
   touch-action: manipulation;
 }
 
-.life-tap:active {
-  background: var(--panel-strong);
+.life-tap:first-child {
+  text-align: left;
+  padding-left: 6%;
 }
 
-.life-grid.two .life-tap {
-  min-height: 140px;
+.life-tap:last-child {
+  text-align: right;
+  padding-right: 6%;
+}
+
+.life-tap:active {
+  background: #151515;
 }
 
 .life-value {
-  position: relative;
-  flex: none;
-  align-self: center;
-  min-width: 2.2ch;
-  text-align: center;
-  font-size: clamp(2.6rem, 13vw, 3.6rem);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: min(48cqh, 34cqw);
   font-weight: 750;
-  font-variant-numeric: tabular-nums;
   line-height: 1;
-}
-
-.life-grid.two .life-value {
-  font-size: clamp(4rem, 22vw, 6rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }
 
 .life-delta {
   position: absolute;
-  top: -0.9em;
+  bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.9rem;
+  font-size: max(0.9rem, 0.22em);
   font-weight: 700;
+  letter-spacing: 0;
 }
 
 .life-delta.up {
@@ -1178,46 +1245,206 @@ ul {
   color: #e5604a;
 }
 
-.life-steps {
+.life-chips {
   display: flex;
-  gap: 6px;
-}
-
-.life-steps button {
-  flex: 1;
-  min-height: 36px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  max-height: 30cqh;
+  overflow: hidden;
+  border: none;
   background: none;
-  color: var(--muted);
-  font-weight: 650;
-  touch-action: manipulation;
+  padding: 2px 0 0;
+  font-size: 0.78rem;
+  color: #aaa;
 }
 
-.life-bar {
+.life-chips span {
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid #2a2a2a;
+  white-space: nowrap;
+}
+
+.life-chips .hot {
+  border-color: #e5604a;
+  color: #e5604a;
+}
+
+.life-chips.out {
+  color: #e5604a;
+  font-weight: 650;
+}
+
+.life-menu-btn {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid #333;
+  background: #000;
+  color: #ccc;
+  display: grid;
+  place-items: center;
+}
+
+/* Панели снизу: панель игрока и меню */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.7);
   display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #0a0a0a;
+  border: 1px solid #222;
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+
+.sheet-head {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background: #0a0a0a;
+}
+
+.sheet-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.sheet-title-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.sheet-title-btn small {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #1c1c1c;
+}
+
+.sheet-section h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.sheet .notice {
+  margin: 0;
+}
+
+.panel-life {
+  display: flex;
+  align-items: center;
   justify-content: center;
   gap: 10px;
 }
 
-.life-settings {
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.panel-life strong {
+  min-width: 2.4ch;
+  text-align: center;
+  font-size: 2.6rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.life-settings .field.row {
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toggle-row > .btn:not(.small) {
+  flex: 1 1 140px;
+}
+
+.counter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.counter-row small {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.counter-row.danger {
+  color: #e5604a;
+}
+
+.counter-value {
+  min-width: 2.6ch;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-btn {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #2c2c2c;
+  background: #141414;
+  font-size: 1.3rem;
+  touch-action: manipulation;
+}
+
+.round-btn.big {
+  width: 52px;
+  height: 52px;
+  font-size: 1.6rem;
+}
+
+.field.row.spread {
   justify-content: space-between;
 }
 
 /* Кубик */
-
-.dice {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
 .dice-actions {
   display: grid;
@@ -1230,34 +1457,21 @@ ul {
 }
 
 .dice-result {
-  padding: 16px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #2a2a2a;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  animation: pop 0.35s ease-out;
+  gap: 2px;
 }
 
 .dice-result strong {
-  font-size: 2.6rem;
+  font-size: 2.4rem;
   line-height: 1.1;
   color: var(--gold);
   text-align: center;
   overflow-wrap: anywhere;
-}
-
-@keyframes pop {
-  0% {
-    transform: scale(0.7) rotate(-8deg);
-    opacity: 0;
-  }
-  70% {
-    transform: scale(1.05) rotate(2deg);
-  }
-  100% {
-    transform: none;
-    opacity: 1;
-  }
 }
 
 @media (max-width: 380px) {

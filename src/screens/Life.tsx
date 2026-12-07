@@ -1,184 +1,565 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import {
+  addCounter,
+  changeCounter,
   changeLife,
+  changeStorm,
+  changeTax,
+  clearDayNight,
+  commanderDamage,
+  COMMANDER_LETHAL,
+  counterLabel,
+  COUNTER_LABEL,
+  cycleDayNight,
+  inProgress,
   LIFE_PLAYERS_RANGE,
   LIFE_START_OPTIONS,
+  MAX_NAME,
   newLifeGame,
-  renameLifePlayer,
+  playerOut,
+  removeCounter,
+  renamePlayer,
   resetLife,
   rollDie,
+  STANDARD_COUNTERS,
+  toggleInitiative,
+  toggleMonarch,
   type LifeGame,
+  type LifePlayer,
 } from '../engine/life';
-import { setLifeGame, useLifeGame } from '../store';
-import { Avatar, Segmented, Stepper, TopBar, useWakeLock } from '../ui';
+import {
+  setLifeGame,
+  setLifeSettings,
+  undoLife,
+  useCanUndoLife,
+  useLifeGame,
+  useLifeSettings,
+  type ScreenMode,
+} from '../store';
+import { MANA, Segmented, Stepper, useWakeLock } from '../ui';
 
 /** Случайность для кубиков — криптографическая: чтобы ни у кого не было сомнений в честности броска. */
 const fairRng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
-const inProgress = (g: LifeGame) => g.players.some((p) => p.life !== g.start);
+/** В режиме «5 минут» экран отпускается после стольких миллисекунд без касаний. */
+const IDLE_MS = 5 * 60_000;
 
-/** Меняет параметры партии; если счёт уже идёт, сначала спрашивает. */
-function restart(g: LifeGame, count: number, start: number) {
-  if (inProgress(g) && !confirm('Начать новую партию? Текущий счёт жизней сбросится.')) return;
-  setLifeGame(
-    newLifeGame(
-      count,
-      start,
-      g.players.map((p) => p.name),
-    ),
-  );
+/**
+ * Куда смотрит плитка игрока, если телефон лежит в центре стола.
+ * 180 — игрок сидит напротив (сверху), 90 — слева, −90 — справа, 0 — снизу.
+ */
+interface Seat {
+  rot: 0 | 90 | -90 | 180;
+  wide?: boolean;
 }
+
+function seatsFor(n: number): Seat[] {
+  const sides = (k: number): Seat[] => Array.from({ length: k }, (_, i) => ({ rot: i % 2 === 0 ? 90 : -90 }));
+  if (n === 2) return [{ rot: 180 }, { rot: 0 }];
+  // При нечётном числе один игрок сидит в торце стола — его плитка во всю ширину сверху.
+  if (n % 2 === 1) return [{ rot: 180, wide: true }, ...sides(n - 1)];
+  return sides(n);
+}
+
+const confirmReset = (g: LifeGame, text: string) => !inProgress(g) || confirm(text);
 
 export function Life() {
   const game = useLifeGame();
-  const [settings, setSettings] = useState(false);
-  useWakeLock(true);
+  const settings = useLifeSettings();
+  const [panel, setPanel] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
 
-  const two = game.players.length === 2;
+  // Экран не гаснет — по настройке. В режиме «5 минут» блокировку держим, пока по экрану тапают.
+  const [awake, setAwake] = useState(true);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const touch = () => {
+    if (settings.screen !== 'idle') return;
+    setAwake(true);
+    clearTimeout(idle.current);
+    idle.current = setTimeout(() => setAwake(false), IDLE_MS);
+  };
+  useEffect(() => {
+    touch();
+    return () => clearTimeout(idle.current);
+  }, [settings.screen]);
+  useWakeLock(settings.screen === 'always' || (settings.screen === 'idle' && awake));
+
+  // Уходя со счётчика, выходим из полноэкранного режима.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    },
+    [],
+  );
+
+  const seats = seatsFor(game.players.length);
+  const player = panel ? game.players.find((p) => p.id === panel) : undefined;
 
   return (
-    <div className="page life-page">
-      <TopBar title="Жизни и кубик" />
-
-      <div className={`life-grid ${two ? 'two' : ''}`}>
+    <div className={`life-screen ${game.players.length === 2 ? 'duo' : ''}`} onPointerDownCapture={touch}>
+      <div className="life-board">
         {game.players.map((p, i) => (
-          <LifeTile key={i} index={i} name={p.name} life={p.life} flip={two && i === 0} />
+          <LifeTile key={p.id} game={game} player={p} index={i} seat={seats[i]} onOpen={() => setPanel(p.id)} />
         ))}
       </div>
 
-      <div className="life-bar">
-        <button
-          type="button"
-          className="btn ghost small"
-          onClick={() => {
-            if (!inProgress(game) || confirm('Сбросить жизни всех игроков?')) setLifeGame(resetLife);
-          }}
-        >
-          Заново
-        </button>
-        <button
-          type="button"
-          className={`btn ghost small ${settings ? 'on' : ''}`}
-          aria-expanded={settings}
-          onClick={() => setSettings(!settings)}
-        >
-          Настройки
-        </button>
-      </div>
+      <button type="button" className="life-menu-btn" aria-label="Меню счётчика" onClick={() => setMenu(true)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      </button>
 
-      {settings && (
-        <section className="card life-settings">
-          <div className="field row">
-            <label>Игроков</label>
-            <Stepper
-              label="Число игроков"
-              value={game.players.length}
-              min={LIFE_PLAYERS_RANGE.min}
-              max={LIFE_PLAYERS_RANGE.max}
-              onChange={(n) => restart(game, n, game.start)}
-            />
-          </div>
-          <div className="field">
-            <label>Стартовая жизнь</label>
-            <Segmented
-              value={String(game.start)}
-              options={LIFE_START_OPTIONS.map((v) => ({
-                value: String(v),
-                label: v === 40 ? '40 · Commander' : String(v),
-              }))}
-              onChange={(v) => restart(game, game.players.length, Number(v))}
-            />
-          </div>
-          <p className="hint">Чтобы переименовать игрока, нажмите на его имя.</p>
-        </section>
-      )}
-
-      <Dice names={game.players.map((p) => p.name)} />
+      {player && <PlayerPanel game={game} player={player} onClose={() => setPanel(null)} />}
+      {menu && <LifeMenu game={game} screen={settings.screen} onClose={() => setMenu(false)} />}
     </div>
   );
 }
 
-function LifeTile({ index, name, life, flip }: { index: number; name: string; life: number; flip: boolean }) {
-  // Последнее изменение («−3») показываем, пока по плитке тапают, и прячем через пару секунд.
-  const [delta, setDelta] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+// ---------- Плитка игрока ----------
 
-  const add = (d: number) => {
-    setLifeGame((g) => changeLife(g, index, d));
-    setDelta((x) => x + d);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setDelta(0), 1800);
+/** Кнопка ±1: тап меняет на единицу, удержание — повторяет, пока палец на экране. */
+function useHoldRepeat(step: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stop = () => clearTimeout(timer.current);
+  useEffect(() => stop, []);
+  const repeat = (delay: number) => {
+    timer.current = setTimeout(() => {
+      step();
+      repeat(110);
+    }, delay);
   };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      step();
+      stop();
+      repeat(450);
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    // Клавиатура (Enter/пробел) даёт click без pointerdown.
+    onClick: (e: MouseEvent) => {
+      if (e.detail === 0) step();
+    },
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+  };
+}
+
+function LifeTile({
+  game,
+  player: p,
+  index,
+  seat,
+  onOpen,
+}: {
+  game: LifeGame;
+  player: LifePlayer;
+  index: number;
+  seat: Seat;
+  onOpen: () => void;
+}) {
+  // Сумма последних изменений («−7»): показываем, пока тапают, и прячем через пару секунд.
+  const [delta, setDelta] = useState(0);
+  const hide = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hide.current), []);
+  const add = (d: number) => {
+    setLifeGame((g) => changeLife(g, p.id, d));
+    setDelta((x) => x + d);
+    clearTimeout(hide.current);
+    hide.current = setTimeout(() => setDelta(0), 2000);
+  };
+  const minus = useHoldRepeat(() => add(-1));
+  const plus = useHoldRepeat(() => add(1));
+
+  const { out, why } = playerOut(game, p);
+  const chips: ReactNode[] = [];
+  if (game.monarch === p.id) chips.push(<span key="m">👑 Монарх</span>);
+  if (game.initiative === p.id) chips.push(<span key="i">🏰 Инициатива</span>);
+  if (p.tax > 0) chips.push(<span key="t">Налог {p.tax}</span>);
+  for (const c of p.counters) chips.push(<span key={c.id}>{`${counterLabel(c)} ${c.value}`}</span>);
+  for (const src of game.players) {
+    const dmg = p.cmdDamage[src.id] ?? 0;
+    if (dmg > 0)
+      chips.push(
+        <span key={`d-${src.id}`} className={dmg >= COMMANDER_LETHAL - 5 ? 'hot' : ''}>
+          ⚔ {src.name} {dmg}
+        </span>,
+      );
+  }
+
+  return (
+    <div
+      className={`life-tile ${seat.wide ? 'wide' : ''} ${out ? 'out' : ''}`}
+      style={{ '--mana': MANA[index % MANA.length] } as CSSProperties}
+    >
+      <div className={`life-frame rot${seat.rot < 0 ? 'm90' : seat.rot}`}>
+        <button type="button" className="life-name" onClick={onOpen} aria-label={`${p.name}: каунтеры и настройки`}>
+          <i aria-hidden="true" />
+          <span className="ellipsis">{p.name}</span>
+          <b aria-hidden="true">⋯</b>
+        </button>
+
+        <div className="life-main">
+          <button type="button" className="life-tap" aria-label={`${p.name}: минус 1`} {...minus}>
+            −
+          </button>
+          <div className="life-value" aria-live="polite" aria-label={`${p.name}: ${p.life}`}>
+            {p.life}
+            {delta !== 0 && <span className={`life-delta ${delta > 0 ? 'up' : 'down'}`}>{delta > 0 ? `+${delta}` : delta}</span>}
+          </div>
+          <button type="button" className="life-tap" aria-label={`${p.name}: плюс 1`} {...plus}>
+            +
+          </button>
+        </div>
+
+        {out ? (
+          <button type="button" className="life-chips out" onClick={onOpen}>
+            Выбыл: {why}
+          </button>
+        ) : (
+          chips.length > 0 && (
+            <button type="button" className="life-chips" onClick={onOpen}>
+              {chips}
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Общие элементы панелей ----------
+
+function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CounterRow({
+  label,
+  value,
+  onChange,
+  hint,
+  danger,
+  onRemove,
+}: {
+  label: ReactNode;
+  value: number;
+  onChange: (d: number) => void;
+  hint?: ReactNode;
+  danger?: boolean;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className={`counter-row ${danger ? 'danger' : ''}`}>
+      <div className="grow">
+        <div className="ellipsis">{label}</div>
+        {hint && <small className="muted">{hint}</small>}
+      </div>
+      <button type="button" className="round-btn" aria-label="Меньше" onClick={() => onChange(-1)}>
+        −
+      </button>
+      <span className="counter-value">{value}</span>
+      <button type="button" className="round-btn" aria-label="Больше" onClick={() => onChange(1)}>
+        +
+      </button>
+      {onRemove && (
+        <button type="button" className="icon-btn" aria-label="Убрать каунтер" onClick={onRemove}>
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- Панель игрока ----------
+
+function PlayerPanel({ game, player: p, onClose }: { game: LifeGame; player: LifePlayer; onClose: () => void }) {
+  const set = (fn: (g: LifeGame) => LifeGame) => setLifeGame(fn);
+  const opponents = game.players.filter((x) => x.id !== p.id);
+  const missing = STANDARD_COUNTERS.filter((k) => !p.counters.some((c) => c.kind === k));
+  const { why } = playerOut(game, p);
 
   const rename = () => {
-    const next = prompt('Имя игрока', name)?.trim().slice(0, 24);
-    if (next) setLifeGame((g) => renameLifePlayer(g, index, next));
+    const name = prompt('Имя игрока', p.name);
+    if (name !== null) set((g) => renamePlayer(g, p.id, name));
+  };
+  const addCustom = () => {
+    const name = prompt('Название каунтера', '')?.trim().slice(0, MAX_NAME);
+    if (name) set((g) => addCounter(g, p.id, 'custom', name));
   };
 
   return (
-    <div className={`life-tile ${flip ? 'flip' : ''} ${life <= 0 ? 'dead' : ''}`}>
-      <button type="button" className="life-name" onClick={rename}>
-        <Avatar index={index} name={name} size={24} />
-        <span className="ellipsis">{name}</span>
-      </button>
-      <div className="life-main">
-        <button type="button" className="life-tap minus" aria-label={`${name}: минус 1`} onClick={() => add(-1)}>
-          −
+    <Sheet
+      onClose={onClose}
+      title={
+        <button type="button" className="sheet-title-btn" onClick={rename}>
+          {p.name} <small className="muted">· изменить имя</small>
         </button>
-        <div className="life-value" aria-live="polite">
-          {life}
-          {delta !== 0 && <span className={`life-delta ${delta > 0 ? 'up' : 'down'}`}>{delta > 0 ? `+${delta}` : delta}</span>}
+      }
+    >
+      {why && <p className="notice warn">Выбыл: {why}</p>}
+
+      <section className="sheet-section">
+        <div className="panel-life">
+          <button type="button" className="btn ghost" onClick={() => set((g) => changeLife(g, p.id, -5))}>
+            −5
+          </button>
+          <button type="button" className="round-btn big" aria-label="Минус 1" onClick={() => set((g) => changeLife(g, p.id, -1))}>
+            −
+          </button>
+          <strong>{p.life}</strong>
+          <button type="button" className="round-btn big" aria-label="Плюс 1" onClick={() => set((g) => changeLife(g, p.id, 1))}>
+            +
+          </button>
+          <button type="button" className="btn ghost" onClick={() => set((g) => changeLife(g, p.id, 5))}>
+            +5
+          </button>
         </div>
-        <button type="button" className="life-tap plus" aria-label={`${name}: плюс 1`} onClick={() => add(1)}>
-          +
-        </button>
-      </div>
-      <div className="life-steps">
-        <button type="button" onClick={() => add(-5)}>
-          −5
-        </button>
-        <button type="button" onClick={() => add(5)}>
-          +5
-        </button>
-      </div>
-    </div>
+        <div className="toggle-row">
+          <button
+            type="button"
+            className={`btn ghost small ${game.monarch === p.id ? 'on' : ''}`}
+            aria-pressed={game.monarch === p.id}
+            onClick={() => set((g) => toggleMonarch(g, p.id))}
+          >
+            👑 Монарх
+          </button>
+          <button
+            type="button"
+            className={`btn ghost small ${game.initiative === p.id ? 'on' : ''}`}
+            aria-pressed={game.initiative === p.id}
+            onClick={() => set((g) => toggleInitiative(g, p.id))}
+          >
+            🏰 Инициатива
+          </button>
+        </div>
+      </section>
+
+      <section className="sheet-section">
+        <h3>Урон от командиров</h3>
+        <p className="hint">Снимается и с жизни. {COMMANDER_LETHAL} урона от одного командира — проигрыш.</p>
+        {opponents.map((o) => {
+          const dmg = p.cmdDamage[o.id] ?? 0;
+          return (
+            <CounterRow
+              key={o.id}
+              label={o.name}
+              value={dmg}
+              danger={dmg >= COMMANDER_LETHAL}
+              onChange={(d) => set((g) => commanderDamage(g, p.id, o.id, d))}
+            />
+          );
+        })}
+      </section>
+
+      <section className="sheet-section">
+        <h3>Свой командир</h3>
+        <CounterRow
+          label="Налог командира"
+          hint={p.tax > 0 ? `Следующий каст дороже на ${p.tax * 2} маны` : 'Сколько раз возвращался в командную зону'}
+          value={p.tax}
+          onChange={(d) => set((g) => changeTax(g, p.id, d))}
+        />
+      </section>
+
+      <section className="sheet-section">
+        <h3>Каунтеры</h3>
+        {p.counters.map((c) => (
+          <CounterRow
+            key={c.id}
+            label={counterLabel(c)}
+            value={c.value}
+            danger={c.kind === 'poison' && c.value >= 10}
+            hint={c.kind === 'poison' ? '10 яда — проигрыш' : undefined}
+            onChange={(d) => set((g) => changeCounter(g, p.id, c.id, d))}
+            onRemove={() => set((g) => removeCounter(g, p.id, c.id))}
+          />
+        ))}
+        <div className="toggle-row">
+          {missing.map((k) => (
+            <button key={k} type="button" className="btn ghost small" onClick={() => set((g) => addCounter(g, p.id, k))}>
+              + {COUNTER_LABEL[k]}
+            </button>
+          ))}
+          <button type="button" className="btn ghost small" onClick={addCustom}>
+            + Свой…
+          </button>
+        </div>
+      </section>
+    </Sheet>
   );
 }
+
+// ---------- Меню счётчика ----------
+
+const SCREEN_OPTIONS: { value: ScreenMode; label: string }[] = [
+  { value: 'always', label: 'Не гаснет' },
+  { value: 'idle', label: '5 минут' },
+  { value: 'never', label: 'Как обычно' },
+];
+
+const SCREEN_HINT: Record<ScreenMode, string> = {
+  always: 'Экран горит всё время, пока открыт счётчик. Удобно, но батарея садится быстрее всего.',
+  idle: 'Экран горит, пока по нему тапают, и гаснет как обычно через 5 минут без касаний.',
+  never: 'Экран гаснет по настройкам телефона. Самый экономный режим.',
+};
 
 type Roll = { id: number; title: string; value: string };
 
-function Dice({ names }: { names: string[] }) {
+function LifeMenu({ game, screen, onClose }: { game: LifeGame; screen: ScreenMode; onClose: () => void }) {
+  const canUndo = useCanUndoLife();
   const [roll, setRoll] = useState<Roll | null>(null);
   const show = (title: string, value: string) => setRoll((r) => ({ id: (r?.id ?? 0) + 1, title, value }));
 
+  const restart = (count: number, start: number) => {
+    if (!confirmReset(game, 'Начать новую партию? Текущий счёт сбросится.')) return;
+    setLifeGame(
+      newLifeGame(
+        count,
+        start,
+        game.players.map((p) => p.name),
+      ),
+    );
+  };
+
+  const dayNight = game.dayNight === 'day' ? '☀ День' : game.dayNight === 'night' ? '☾ Ночь' : 'Не начались';
+
   return (
-    <section className="dice">
-      <h2>Кубик</h2>
-      <div className="dice-actions">
-        <button type="button" className="btn ghost" onClick={() => show('Монетка', rollDie(2, fairRng) === 1 ? 'Орёл' : 'Решка')}>
-          Монетка
-        </button>
-        <button type="button" className="btn ghost" onClick={() => show('Кубик d6', String(rollDie(6, fairRng)))}>
-          d6
-        </button>
-        <button type="button" className="btn ghost" onClick={() => show('Кубик d20', String(rollDie(20, fairRng)))}>
-          d20
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => show('Первым ходит', names[rollDie(names.length, fairRng) - 1])}
-        >
-          Кто первый
-        </button>
-      </div>
-      {roll && (
-        <div key={roll.id} className="card dice-result" role="status">
-          <span className="muted">{roll.title}</span>
-          <strong>{roll.value}</strong>
+    <Sheet title="Меню" onClose={onClose}>
+      <section className="sheet-section">
+        <div className="toggle-row">
+          <button type="button" className="btn ghost" disabled={!canUndo} onClick={undoLife}>
+            ↶ Отменить последнее
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              if (confirmReset(game, 'Начать партию заново? Жизни и каунтеры сбросятся.')) {
+                setLifeGame(resetLife);
+                onClose();
+              }
+            }}
+          >
+            Заново
+          </button>
         </div>
-      )}
-    </section>
+      </section>
+
+      <section className="sheet-section">
+        <h3>Кубик</h3>
+        <div className="dice-actions">
+          <button type="button" className="btn ghost" onClick={() => show('Монетка', rollDie(2, fairRng) === 1 ? 'Орёл' : 'Решка')}>
+            Монетка
+          </button>
+          <button type="button" className="btn ghost" onClick={() => show('Кубик d6', String(rollDie(6, fairRng)))}>
+            d6
+          </button>
+          <button type="button" className="btn ghost" onClick={() => show('Кубик d20', String(rollDie(20, fairRng)))}>
+            d20
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => show('Первым ходит', game.players[rollDie(game.players.length, fairRng) - 1].name)}
+          >
+            Кто первый
+          </button>
+        </div>
+        {roll && (
+          <div key={roll.id} className="dice-result" role="status">
+            <span className="muted">{roll.title}</span>
+            <strong>{roll.value}</strong>
+          </div>
+        )}
+      </section>
+
+      <section className="sheet-section">
+        <h3>За столом</h3>
+        <div className="counter-row">
+          <div className="grow">День и ночь</div>
+          <button type="button" className="btn ghost small" onClick={() => setLifeGame(cycleDayNight)}>
+            {dayNight}
+          </button>
+          {game.dayNight && (
+            <button type="button" className="icon-btn" aria-label="Сбросить день и ночь" onClick={() => setLifeGame(clearDayNight)}>
+              ✕
+            </button>
+          )}
+        </div>
+        <CounterRow
+          label="Шторм"
+          hint="Заклинания за этот ход"
+          value={game.storm}
+          onChange={(d) => setLifeGame((g) => changeStorm(g, d))}
+          onRemove={game.storm > 0 ? () => setLifeGame((g) => changeStorm(g, -g.storm)) : undefined}
+        />
+      </section>
+
+      <section className="sheet-section">
+        <h3>Партия</h3>
+        <div className="field row spread">
+          <label>Игроков</label>
+          <Stepper
+            label="Число игроков"
+            value={game.players.length}
+            min={LIFE_PLAYERS_RANGE.min}
+            max={LIFE_PLAYERS_RANGE.max}
+            onChange={(n) => restart(n, game.start)}
+          />
+        </div>
+        <div className="field">
+          <label>Стартовая жизнь</label>
+          <Segmented
+            value={String(game.start)}
+            options={LIFE_START_OPTIONS.map((v) => ({ value: String(v), label: v === 40 ? '40 · Commander' : String(v) }))}
+            onChange={(v) => restart(game.players.length, Number(v))}
+          />
+        </div>
+        <p className="hint">Имя игрока меняется в его панели: нажмите на имя на плитке.</p>
+      </section>
+
+      <section className="sheet-section">
+        <h3>Экран</h3>
+        <Segmented value={screen} options={SCREEN_OPTIONS} onChange={(v) => setLifeSettings({ screen: v })} />
+        <p className="hint">{SCREEN_HINT[screen]}</p>
+        {document.fullscreenEnabled && (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+              else void document.documentElement.requestFullscreen().catch(() => {});
+              onClose();
+            }}
+          >
+            Во весь экран
+          </button>
+        )}
+      </section>
+
+      <a className="btn text" href="#/">
+        ← На главную
+      </a>
+    </Sheet>
   );
 }
